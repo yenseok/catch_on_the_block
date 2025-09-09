@@ -5,13 +5,12 @@ services:
     container_name: my-app
     ports:
       - "8080:8080"
-    environment:
-      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}
-      - SPRING_DATASOURCE_URL=jdbc:mysql://${MYSQL_CONTAINER_NAME}:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true
-      - SPRING_DATASOURCE_USERNAME=${MYSQL_USER}
-      - SPRING_DATASOURCE_PASSWORD=${MYSQL_PASSWORD}
-      - SPRING_REDIS_HOST=${REDIS_CONTAINER_NAME}
-      - SPRING_REDIS_PORT=${REDIS_HOST_PORT}
+    # =================================================================
+    # 이 부분이 핵심입니다!
+    # Docker에게 .env 파일을 직접 사용하라고 명시적으로 지시합니다.
+    # =================================================================
+    env_file:
+      - .env
     depends_on:
       mysql:
         condition: service_healthy
@@ -24,6 +23,8 @@ services:
     container_name: ${MYSQL_CONTAINER_NAME}
     ports:
       - '${MYSQL_HOST_PORT}:3306'
+    # mysql과 redis는 env_file이 아닌 environment를 계속 사용해도 괜찮습니다.
+    # docker-compose가 시작될 때 .env를 읽어 아래 변수들을 채워줍니다.
     environment:
       - MYSQL_DATABASE=${MYSQL_DATABASE}
       - MYSQL_USER=${MYSQL_USER}

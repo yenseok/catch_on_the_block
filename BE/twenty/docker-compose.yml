@@ -1,30 +1,9 @@
 services:
-  # Spring Boot 애플리케이션 서비스
-  app:
-    build: .
-    container_name: my-app
-    ports:
-      - "8080:8080"
-    # =================================================================
-    # 이 부분이 핵심입니다!
-    # Docker에게 .env 파일을 직접 사용하라고 명시적으로 지시합니다.
-    # =================================================================
-    env_file:
-      - .env
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  # MySQL 서비스
   mysql:
     image: mysql:${MYSQL_VERSION}
     container_name: ${MYSQL_CONTAINER_NAME}
     ports:
       - '${MYSQL_HOST_PORT}:3306'
-    # mysql과 redis는 env_file이 아닌 environment를 계속 사용해도 괜찮습니다.
-    # docker-compose가 시작될 때 .env를 읽어 아래 변수들을 채워줍니다.
     environment:
       - MYSQL_DATABASE=${MYSQL_DATABASE}
       - MYSQL_USER=${MYSQL_USER}
@@ -38,7 +17,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # Redis 서비스
   redis:
     image: redis:${REDIS_VERSION}
     container_name: ${REDIS_CONTAINER_NAME}

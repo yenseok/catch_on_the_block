@@ -159,36 +159,6 @@ const GLBViewer = () => {
     }
   };
 
-  const playAnimation = (animationName: string) => {
-    if (!mixerRef.current || !modelRef.current) return;
-
-    mixerRef.current.stopAllAction();
-
-    const clip = animations.find(anim => anim.name === animationName);
-    if (clip) {
-      const action = mixerRef.current.clipAction(clip);
-      action.reset();
-      action.play();
-      setCurrentAnimation(animationName);
-      setIsPlaying(true);
-    }
-  };
-
-  const togglePlayback = () => {
-    if (!mixerRef.current) return;
-
-    if (isPlaying) {
-      mixerRef.current.stopAllAction();
-      setIsPlaying(false);
-    } else if (currentAnimation) {
-      const clip = animations.find(anim => anim.name === currentAnimation);
-      if (clip) {
-        const action = mixerRef.current.clipAction(clip);
-        action.play();
-        setIsPlaying(true);
-      }
-    }
-  };
 
   const makeWolfWalk = () => {
     if (!modelRef.current) return;

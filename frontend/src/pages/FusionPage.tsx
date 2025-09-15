@@ -7,7 +7,7 @@ import { FusionAnimation } from "../components/fusion/FusionAnimation";
 
 export default function FusionPage() {
   const navigate = useNavigate();
-  const { selectedAnimals } = useAnimalStore();
+  const { selectedAnimals, setTestAnimals } = useAnimalStore();
   const [isFusing, setIsFusing] = useState(false);
   const [fusionResult, setFusionResult] = useState<FusionResult | null>(null);
 
@@ -29,7 +29,17 @@ export default function FusionPage() {
       setIsFusing(false);
     } catch (error) {
       console.error("FusionPage.tsx의 handleStartFusion에서 에러 발생 ", error);
-      alert("조합에 실패했습니다.");
+
+      setTimeout(() => {
+        const mockResult: FusionResult = {
+          userAnimalId: 3,
+          animalImageId: 3,
+          imagePath: "/assets/BabyElephant.glb",
+          isNft: false
+        };
+        setFusionResult(mockResult);
+        setIsFusing(false);
+      }, 2000);
     }
   };
 
@@ -39,12 +49,20 @@ export default function FusionPage() {
       <div className="flex flex-col items-center justify-center min-h-screen p-4">
         <h1 className="text-2xl font-bold mb-4">동물 조합</h1>
         <p className="text-gray-600 mb-6">동물을 2마리 선택해주세요.</p>
-        <button
-          onClick={() => navigate("/inventory")}
-          className="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-        >
-          인벤토리로 돌아가기
-        </button>
+        <div className="flex gap-4">
+          <button
+            onClick={() => navigate("/inventory")}
+            className="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+          >
+            인벤토리로 돌아가기
+          </button>
+          <button
+            onClick={setTestAnimals}
+            className="px-6 py-2 bg-green-500 text-white rounded hover:bg-green-600"
+          >
+            테스트 동물 설정
+          </button>
+        </div>
       </div>
     );
   }

@@ -1,21 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Animal, FusionResult } from "../../types/animal";
+import { AnimationStage, type Animal, type FusionResult,  } from "../../types/animal";
 import { AnimalContainer } from "./AnimalContainer";
 import { ParticleSystem } from "./ParticleSystem";
 import { PipeSystem } from "./PipeSystem";
 import { FusionMixer } from "./FusionMixer";
 import { ResultContainer } from "./ResultContainer";
 import { motion } from 'framer-motion';
-
-// 애니메이션 단계
-export enum AnimationStage {
-    IDLE = 'idle',
-    DISSOLVING = 'dissolving',
-    FLOWING = 'flowing',
-    MIXING = 'mixing',
-    CREATING = 'creating',
-    COMPLETE = 'complete'
-  }
 
 interface FusionAnimationProps {
   selectedAnimals: Animal[];
@@ -30,129 +20,183 @@ export const FusionAnimation = ({
   fusionResult,
   onStartFusion,
 }: FusionAnimationProps) => {
-    const [animationStage, setAnimationStage] = useState<AnimationStage>(AnimationStage.IDLE);
-    const [particles, setParticles] = useState<any[]>([]);
-  
-    // isFusing 상태가 변경되면 애니메이션 시작
-    useEffect(() => {
-      if (isFusing && animationStage === AnimationStage.IDLE) {
-        startAnimation();
-      }
-    }, [isFusing]);
-  
-    // fusionResult가 도착하면 완료 상태로
-    useEffect(() => {
-      if (fusionResult && animationStage !== AnimationStage.COMPLETE) {
+  const [animationStage, setAnimationStage] = useState<AnimationStage>(AnimationStage.IDLE);
+  const [particles, setParticles] = useState<any[]>([]);
+
+  // isFusing 상태가 변경되면 애니메이션 시작
+  useEffect(() => {
+    if (isFusing && animationStage === AnimationStage.IDLE) {
+      startAnimation();
+    }
+  }, [isFusing, animationStage]);
+
+  // fusionResult가 도착하면 완료 상태로
+  useEffect(() => {
+    if (fusionResult && animationStage === AnimationStage.ANIMAL_REVEAL) {
+      // 새 동물이 등장한 후 완료 처리 (1초 지연)
+      setTimeout(() => {
         setAnimationStage(AnimationStage.COMPLETE);
+      }, 1000);
+    }
+  }, [fusionResult, animationStage]);
+
+  const startAnimation = async () => {
+    generateParticles();
+
+    // 1단계: 동물 → 파티클 변환
+    setAnimationStage(AnimationStage.PARTICLE_TRANSFORMATION);
+
+    // 2단계: 파티클 중앙 집결 (2초 후)
+    setTimeout(() => {
+      setAnimationStage(AnimationStage.PARTICLE_CONVERGENCE);
+    }, 2000);
+
+    // 3단계: 새 동물 등장 (4.5초 후)
+    setTimeout(() => {
+      setAnimationStage(AnimationStage.ANIMAL_REVEAL);
+    }, 4500);
+  };
+
+  const generateParticles = () => {
+    const newParticles: any[] = [];
+    const colors = [
+      '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7',
+      '#A8E6CF', '#FF8B94', '#FFD93D', '#6BCF7F', '#4D96FF',
+      '#9B59B6', '#E67E22', '#F39C12', '#1ABC9C', '#E74C3C'
+    ];
+
+    // 화면 중앙 계산
+    const centerX = window.innerWidth / 2;
+    const centerY = window.innerHeight / 2;
+
+    // 각 동물당 80개 파티클 (총 160개)
+    for (let animalIndex = 0; animalIndex < 2; animalIndex++) {
+      // 동물 컨테이너 위치 계산 (더 정확한 위치)
+      const containerX = animalIndex === 0 ? centerX - 200 : centerX + 200;
+      const containerY = 180; // 상단 컨테이너 위치
+
+      for (let i = 0; i < 80; i++) {
+        // 컨테이너 영역 내에서 랜덤 시작점
+        const startX = containerX + (Math.random() - 0.5) * 180;
+        const startY = containerY + (Math.random() - 0.5) * 180;
+
+        newParticles.push({
+          id: `${animalIndex}-${i}`,
+          startX,
+          startY,
+          targetX: centerX + (Math.random() - 0.5) * 50, // 중앙에 약간의 분산
+          targetY: centerY - 50,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          size: Math.random() * 12 + 6,
+          delay: Math.random() * 800,
+          animalIndex
+        });
       }
-    }, [fusionResult]);
-  
-    const startAnimation = async () => {
-      // 1단계: 동물 해체
-      setAnimationStage(AnimationStage.DISSOLVING);
-      generateParticles();
-      
-      // 2단계: 구슬 흐름 (1초 후)
-      setTimeout(() => setAnimationStage(AnimationStage.FLOWING), 1000);
-      
-      // 3단계: 믹싱 (3초 후)
-      setTimeout(() => setAnimationStage(AnimationStage.MIXING), 3000);
-      
-      // 4단계: 생성 중 (5초 후)
-      setTimeout(() => setAnimationStage(AnimationStage.CREATING), 5000);
-    };
-  
-    const generateParticles = () => {
-      const newParticles: any[] = [];
-      const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7'];
-      
-      // 각 동물당 30개 파티클
-      for (let animalIndex = 0; animalIndex < 2; animalIndex++) {
-        for (let i = 0; i < 30; i++) {
-          newParticles.push({
-            id: `${animalIndex}-${i}`,
-            x: animalIndex === 0 ? 200 : 600,
-            y: 100,
-            color: colors[Math.floor(Math.random() * colors.length)],
-            size: Math.random() * 8 + 4,
-            delay: Math.random() * 500
-          });
-        }
-      }
-      
-      setParticles(newParticles);
-    };
-  
-    const handleReset = () => {
-      setAnimationStage(AnimationStage.IDLE);
-      setParticles([]);
-    };
-  
-    return (
-      <div className="relative w-full h-screen overflow-hidden">
-        {/* 상단 동물 컨테이너들 */}
-        <div className="flex justify-between items-center px-20 pt-10">
-          <AnimalContainer
-            animal={selectedAnimals[0]}
-            position="left"
-            animationStage={animationStage}
-          />
-          <AnimalContainer
-            animal={selectedAnimals[1]}
-            position="right"
-            animationStage={animationStage}
-          />
-        </div>
-  
-        {/* 파티클 시스템 */}
-        <ParticleSystem
-          particles={particles}
-          animationStage={animationStage}
-        />
-  
-        {/* 파이프 시스템 */}
-        <PipeSystem animationStage={animationStage} />
-  
-        {/* 믹서 (깔때기) */}
-        <FusionMixer animationStage={animationStage} />
-  
-        {/* 결과 컨테이너 */}
-        <ResultContainer
-          fusionResult={fusionResult}
-          animationStage={animationStage}
-        />
-  
-        {/* 조합 버튼 */}
-        <motion.button
-          className="absolute bottom-10 left-1/2 transform -translate-x-1/2 px-8 py-3 bg-purple-600 text-white rounded-lg font-bold text-lg"
-          onClick={animationStage === AnimationStage.COMPLETE ? handleReset : onStartFusion}
-          disabled={isFusing && animationStage !== AnimationStage.COMPLETE}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          {getButtonText()}
-        </motion.button>
-  
-        {/* 상태 표시 */}
-        <div className="absolute top-5 left-5 bg-white/80 rounded-lg p-3">
-          <p className="text-sm font-medium">
-            상태: {animationStage.toUpperCase()}
-          </p>
-        </div>
-      </div>
-    );
-  
-    function getButtonText() {
-      switch (animationStage) {
-        case AnimationStage.IDLE:
-          return '조합 시작!';
-        case AnimationStage.COMPLETE:
-          return '새로운 조합';
-        default:
-          return '조합 중...';
-      }
+    }
+
+    setParticles(newParticles);
+  };
+
+  const handleReset = () => {
+    setAnimationStage(AnimationStage.IDLE);
+    setParticles([]);
+  };
+
+  // 버튼 텍스트 결정 함수
+  const getButtonText = () => {
+    switch (animationStage) {
+      case AnimationStage.IDLE:
+        return '✨ 조합 시작! ✨';
+      case AnimationStage.PARTICLE_TRANSFORMATION:
+        return '🌪️ 변환 중...';
+      case AnimationStage.PARTICLE_CONVERGENCE:
+        return '🌟 조합 중...';
+      case AnimationStage.ANIMAL_REVEAL:
+        return '🎉 등장 중...';
+      case AnimationStage.COMPLETE:
+        return '🔄 새로운 조합';
+      default:
+        return '조합 중...';
     }
   };
 
-  return <div></div>;
+  return (
+    <div className="relative w-full h-screen overflow-hidden bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
+      {/* 상단 동물 컨테이너들 */}
+      <div className="flex justify-center items-center gap-16 pt-16">
+        <AnimalContainer
+          animal={selectedAnimals[0]}
+          position="left"
+          animationStage={animationStage}
+        />
+        <AnimalContainer
+          animal={selectedAnimals[1]}
+          position="right"
+          animationStage={animationStage}
+        />
+      </div>
+
+      {/* 파티클 시스템 */}
+      <ParticleSystem
+        particles={particles}
+        animationStage={animationStage}
+      />
+
+
+      {/* 결과 컨테이너 */}
+      <ResultContainer
+        fusionResult={fusionResult}
+        animationStage={animationStage}
+      />
+
+      {/* 조합 버튼 */}
+      <motion.button
+        className="absolute bottom-10 left-1/2 transform -translate-x-1/2 px-12 py-4 bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 text-white rounded-2xl font-bold text-xl shadow-2xl border border-white/20"
+        onClick={animationStage === AnimationStage.COMPLETE ? handleReset : onStartFusion}
+        disabled={isFusing && animationStage !== AnimationStage.COMPLETE}
+        whileHover={{
+          scale: 1.05,
+          y: -2,
+          boxShadow: "0 20px 40px rgba(139, 92, 246, 0.4)"
+        }}
+        whileTap={{
+          scale: 0.98,
+          y: 0
+        }}
+        animate={{
+          boxShadow: animationStage === AnimationStage.IDLE
+            ? [
+                "0 0 0px rgba(139, 92, 246, 0)",
+                "0 0 30px rgba(139, 92, 246, 0.6)",
+                "0 0 0px rgba(139, 92, 246, 0)"
+              ]
+            : "0 0 0px rgba(139, 92, 246, 0)",
+          opacity: (isFusing && animationStage !== AnimationStage.COMPLETE) ? 0.7 : 1
+        }}
+        transition={{
+          boxShadow: {
+            duration: 2,
+            repeat: animationStage === AnimationStage.IDLE ? Infinity : 0,
+            ease: "easeInOut"
+          },
+          scale: { type: "spring", stiffness: 400, damping: 17 },
+          y: { type: "spring", stiffness: 400, damping: 17 }
+        }}
+      >
+        <motion.span
+          animate={{
+            opacity: isFusing && animationStage !== AnimationStage.COMPLETE ? [1, 0.5, 1] : 1
+          }}
+          transition={{
+            duration: 1.5,
+            repeat: isFusing && animationStage !== AnimationStage.COMPLETE ? Infinity : 0,
+            ease: "easeInOut"
+          }}
+        >
+          {getButtonText()}
+        </motion.span>
+      </motion.button>
+
+    </div>
+  );
 };

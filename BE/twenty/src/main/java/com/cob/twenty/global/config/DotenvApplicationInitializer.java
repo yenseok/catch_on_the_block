@@ -1,4 +1,4 @@
-package com.cob.twenty.config;
+package com.cob.twenty.global.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
 import io.github.cdimascio.dotenv.DotenvEntry;

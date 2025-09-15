@@ -1,10 +1,9 @@
 package com.cob.twenty;
 
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
-import com.cob.twenty.config.DotenvApplicationInitializer;
+import com.cob.twenty.global.config.DotenvApplicationInitializer;
 
 @SpringBootApplication
 public class TwentyApplication {

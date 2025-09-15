@@ -1,7 +1,7 @@
 package com.cob.twenty.domain.inventory.controller;
 
-import com.cob.twenty.domain.inventory.dto.CombineModelsRequest;
-import com.cob.twenty.domain.inventory.dto.CombinedModelResponse;
+import com.cob.twenty.domain.inventory.dto.FusionRequest;
+import com.cob.twenty.domain.inventory.dto.FusionResponse;
 import com.cob.twenty.domain.inventory.service.InventoryService;
 
 import lombok.RequiredArgsConstructor;
@@ -31,9 +31,9 @@ public class InventoryController {
                 });
     }
 
-    @PostMapping("/combine")
-    public Mono<ResponseEntity<CombinedModelResponse>> combineModels(@RequestBody CombineModelsRequest request) {
-        return inventoryService.combineAnimalModels(request.getAnimalId1(), request.getAnimalId2())
+    @PostMapping("/fusion")
+    public Mono<ResponseEntity<FusionResponse>> fuseModels(@RequestBody FusionRequest request) {
+        return inventoryService.fuseAnimalModels(request.getAnimalId1(), request.getAnimalId2())
                 .map(ResponseEntity::ok);
     }
 }

@@ -9,7 +9,7 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CombineModelsRequest {
+public class FusionRequest {
     private Long animalId1;
     private Long animalId2;
 }

@@ -9,7 +9,6 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CombinedModelResponse {
-    private String combinedGlbBase64; // Base64 encoded combined GLB data
-    private Long combinedModelId; // ID of the newly saved combined model
+public class AiFusionResponse {
+    private String fusedGlbBase64;
 }

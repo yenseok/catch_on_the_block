@@ -1,4 +1,4 @@
-package com.cob.twenty.config;
+package com.cob.twenty.global.config;
 
 import org.springframework.context.annotation.Configuration;
 

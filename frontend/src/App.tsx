@@ -1,8 +1,6 @@
+import { RouterProvider } from "react-router-dom";
+import { router } from "./routes";
 
-import GLBViewer from "./pages/GLBViewer";
-
-function App() {
-  return <GLBViewer />;
+export default function App() {
+  return <RouterProvider router={router} />;
 }
-
-export default App;

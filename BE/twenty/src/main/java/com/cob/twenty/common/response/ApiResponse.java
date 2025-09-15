@@ -1,4 +1,4 @@
-package com.cob.twenty.global.common;
+package com.cob.twenty.common.response;
 
 import lombok.Getter;
 

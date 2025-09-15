@@ -1,8 +1,10 @@
-package com.cob.twenty.domain.model.controller;
+package com.cob.twenty.domain.inventory.controller;
 
-import com.cob.twenty.domain.model.dto.CombineModelsRequest;
-import com.cob.twenty.domain.model.dto.CombinedModelResponse;
-import com.cob.twenty.domain.model.service.ModelService;
+import com.cob.twenty.domain.inventory.dto.CombineModelsRequest;
+import com.cob.twenty.domain.inventory.dto.CombinedModelResponse;
+import com.cob.twenty.domain.inventory.service.InventoryService;
+
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -12,18 +14,15 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @RestController
-@RequestMapping("/api/models")
-public class ModelController {
+@RequiredArgsConstructor
+@RequestMapping("/api/inventory")
+public class InventoryController {
 
-    private final ModelService modelService;
-
-    public ModelController(ModelService modelService) {
-        this.modelService = modelService;
-    }
+    private final InventoryService inventoryService;
 
     @GetMapping("/{fileName}")
     public Mono<ResponseEntity<Flux<DataBuffer>>> getGlbModel(@PathVariable String fileName) {
-        return modelService.getGlbFile(fileName)
+        return inventoryService.getGlbFile(fileName)
                 .map(responseEntity -> {
                     HttpHeaders headers = new HttpHeaders();
                     headers.setContentType(MediaType.parseMediaType("model/gltf-binary"));
@@ -32,9 +31,9 @@ public class ModelController {
                 });
     }
 
-    @PostMapping("/combine") // New endpoint for combining models
+    @PostMapping("/combine")
     public Mono<ResponseEntity<CombinedModelResponse>> combineModels(@RequestBody CombineModelsRequest request) {
-        return modelService.combineAnimalModels(request.getAnimalId1(), request.getAnimalId2())
-                .map(combinedModelResponse -> ResponseEntity.ok(combinedModelResponse));
+        return inventoryService.combineAnimalModels(request.getAnimalId1(), request.getAnimalId2())
+                .map(ResponseEntity::ok);
     }
 }

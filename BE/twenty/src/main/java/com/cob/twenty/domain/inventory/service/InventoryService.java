@@ -1,16 +1,16 @@
-package com.cob.twenty.domain.model.service;
+package com.cob.twenty.domain.inventory.service;
 
-import com.cob.twenty.domain.model.dto.AiCombineRequest;
-import com.cob.twenty.domain.model.dto.AiCombineResponse;
-import com.cob.twenty.domain.model.dto.CombinedModelResponse;
-import com.cob.twenty.domain.model.entity.AnimalModel;
-import com.cob.twenty.domain.model.repository.AnimalModelRepository;
+import com.cob.twenty.common.animal.entity.AnimalModel;
+import com.cob.twenty.common.animal.repository.AnimalModelRepository;
+import com.cob.twenty.domain.inventory.dto.AiCombineRequest;
+import com.cob.twenty.domain.inventory.dto.AiCombineResponse;
+import com.cob.twenty.domain.inventory.dto.CombinedModelResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -23,13 +23,14 @@ import java.util.Base64;
 import java.util.UUID;
 
 @Service
-public class ModelService {
+@Transactional(readOnly = true)
+public class InventoryService {
 
     private final WebClient fastapiWebClient;
     private final AnimalModelRepository animalModelRepository;
 
-    public ModelService(@Qualifier("fastapiWebClient") WebClient fastapiWebClient,
-                        AnimalModelRepository animalModelRepository) {
+    public InventoryService(@Qualifier("fastapiWebClient") WebClient fastapiWebClient,
+                            AnimalModelRepository animalModelRepository) {
         this.fastapiWebClient = fastapiWebClient;
         this.animalModelRepository = animalModelRepository;
     }

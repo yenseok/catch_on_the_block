@@ -1,4 +1,4 @@
-package com.cob.twenty.domain.model.entity;
+package com.cob.twenty.common.animal.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;

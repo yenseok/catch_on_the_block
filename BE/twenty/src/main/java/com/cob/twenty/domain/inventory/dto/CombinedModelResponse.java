@@ -1,4 +1,4 @@
-package com.cob.twenty.domain.model.dto;
+package com.cob.twenty.domain.inventory.dto;
 
 import lombok.Getter;
 import lombok.Setter;

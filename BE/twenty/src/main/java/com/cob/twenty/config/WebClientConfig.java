@@ -11,7 +11,7 @@ public class WebClientConfig {
     @Value("${app.fastapi.base-url}")
     private String fastapiBaseUrl;
 
-    @Bean
+    @Bean("fastapiWebClient")
     public WebClient webClient() {
         return WebClient.builder().baseUrl(fastapiBaseUrl).build();
     }

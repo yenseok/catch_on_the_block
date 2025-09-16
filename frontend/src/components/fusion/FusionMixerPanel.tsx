@@ -20,49 +20,98 @@ export const FusionMixerPanel = ({
   );
 
   return (
-    <div className="h-full rounded-xl border border-black/10 bg-white/70 backdrop-blur p-4 shadow flex flex-col">
-      <h2 className="text-lg font-bold mb-3">조합 컨트롤</h2>
-
-      <div className="grid grid-cols-2 gap-2 mb-4">
-        {[0, 1].map((idx) => (
-          <div
-            key={idx}
-            className="p-3 rounded border border-gray-200 bg-white min-h-16"
-          >
-            {selectedAnimals[idx] ? (
-              <div>
-                <div className="text-sm text-gray-500">슬롯 {idx + 1}</div>
-                <div className="font-medium">{selectedAnimals[idx].name}</div>
-              </div>
-            ) : (
-              <div className="text-gray-400">비어 있음</div>
-            )}
+    <div className="h-full rounded-xl border border-emerald-400/40 bg-slate-800/60 backdrop-blur-sm p-4 shadow-lg shadow-emerald-400/10 flex flex-col">
+      {/* 상단 제어 패널 헤더 */}
+      <div className="bg-slate-900/80 border border-emerald-400/30 rounded-lg p-3 mb-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+            <h2 className="text-emerald-400 text-lg font-mono tracking-wider">FUSION CONTROL</h2>
           </div>
-        ))}
+          <div className="text-emerald-300/60 text-xs font-mono">PROTOCOL V2.1</div>
+        </div>
       </div>
 
-      <div className="text-sm text-gray-600 mb-4">
-        두 동물이 챔버에 투입되면 강력한 융합 반응이 일어납니다.
+      {/* 융합 슬롯 상태 */}
+      <div className="mb-4">
+        <div className="text-emerald-400 text-sm font-mono mb-2 flex items-center space-x-2">
+          <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full"></div>
+          <span>FUSION SLOTS STATUS</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className={`p-3 rounded border min-h-16 transition-colors ${
+                selectedAnimals[idx]
+                  ? 'border-emerald-400/60 bg-emerald-400/10'
+                  : 'border-slate-500/40 bg-slate-900/40'
+              }`}
+            >
+              {selectedAnimals[idx] ? (
+                <div>
+                  <div className="text-emerald-300/80 text-xs font-mono">SLOT {idx + 1} - LOADED</div>
+                  <div className="text-emerald-400 font-mono text-sm mt-1">{selectedAnimals[idx].name.toUpperCase()}</div>
+                  <div className="flex items-center space-x-1 mt-1">
+                    <div className="w-1 h-1 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <div className="text-emerald-300/60 text-xs font-mono">READY</div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="text-slate-400/60 text-xs font-mono">SLOT {idx + 1} - EMPTY</div>
+                  <div className="text-slate-400/40 text-xs font-mono mt-1">AWAITING SPECIMEN</div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div className="mt-auto flex flex-col gap-2">
+      {/* 시스템 상태 알림 */}
+      <div className="p-3 rounded border border-yellow-400/30 bg-yellow-400/5 mb-4">
+        <div className="text-yellow-400 text-xs font-mono">PROTOCOL WARNING:</div>
+        <div className="text-yellow-300/80 text-xs font-mono mt-1">
+          Fusion reaction will cause irreversible specimen transformation
+        </div>
+      </div>
+
+      {/* 제어 버튼들 */}
+      <div className="mt-auto flex flex-col gap-3">
         <button
           onClick={onStartFusion}
           disabled={!canFuse}
-          className={`w-full px-4 py-2 rounded text-white font-semibold transition ${
+          className={`w-full px-4 py-3 rounded border font-mono text-sm transition-all duration-200 ${
             canFuse
-              ? "bg-purple-600 hover:bg-purple-700"
-              : "bg-gray-300 cursor-not-allowed"
+              ? "border-emerald-400/80 bg-emerald-400/20 text-emerald-400 hover:bg-emerald-400/30 hover:shadow-lg hover:shadow-emerald-400/20"
+              : "border-slate-500/40 bg-slate-600/20 text-slate-400 cursor-not-allowed"
           }`}
         >
-          {isFusing ? "조합 중..." : "조합 시작"}
+          <div className="flex items-center justify-center space-x-2">
+            {isFusing && <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>}
+            <span>{isFusing ? "FUSION IN PROGRESS..." : "INITIATE FUSION"}</span>
+          </div>
         </button>
+
         <button
           onClick={onGoHome}
-          className="w-full px-4 py-2 rounded border border-gray-300 bg-white hover:bg-gray-50"
+          className="w-full px-4 py-2 rounded border border-slate-400/60 bg-slate-600/20 text-slate-300 hover:bg-slate-600/40 font-mono text-sm transition-colors"
         >
-          홈으로
+          RETURN TO BASE
         </button>
+
+        {/* 시스템 상태 표시 */}
+        <div className="flex items-center justify-between text-xs font-mono mt-2">
+          <div className="flex items-center space-x-2">
+            <div className={`w-2 h-2 rounded-full ${canFuse ? 'bg-emerald-400' : 'bg-slate-500'}`}></div>
+            <span className={canFuse ? 'text-emerald-400' : 'text-slate-400'}>
+              {canFuse ? 'SYSTEM READY' : 'SYSTEM STANDBY'}
+            </span>
+          </div>
+          <div className="text-slate-400">
+            {selectedAnimals.length}/2 LOADED
+          </div>
+        </div>
       </div>
     </div>
   );

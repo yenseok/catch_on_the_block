@@ -12,9 +12,11 @@ export interface FusionResult {
 }
 
 export enum AnimationStage {
-  IDLE = 'idle',
-  PARTICLE_TRANSFORMATION = 'particle_transformation', // 동물 → 파티클 변환
-  PARTICLE_CONVERGENCE = 'particle_convergence',       // 파티클 중앙 집결
-  ANIMAL_REVEAL = 'animal_reveal',                    // 새 동물 등장
-  COMPLETE = 'complete'                               // 완료
+  IDLE = "idle",
+  PARTICLE_TRANSFORMATION = "particle_transformation", // 동물 → 파티클 변환
+  PARTICLE_CONVERGENCE = "particle_convergence", // 파티클 중앙 집결
+  CREATING = "creating", // 생성 단계
+  MACHINE_WORKING = "machine_working", // 기계 작동 단계
+  ANIMAL_REVEAL = "animal_reveal", // 새 동물 등장
+  COMPLETE = "complete", // 완료
 }

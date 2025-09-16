@@ -34,8 +34,8 @@ export default function FusionPage() {
         const mockResult: FusionResult = {
           userAnimalId: 3,
           animalImageId: 3,
-          imagePath: "/assets/BabyElephant.glb",
-          isNft: false
+          imagePath: "/assets/horse-copy2.glb",
+          isNft: false,
         };
         setFusionResult(mockResult);
         setIsFusing(false);

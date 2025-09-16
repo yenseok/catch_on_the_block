@@ -21,6 +21,8 @@ export const ResultContainer = ({
     animationStage === AnimationStage.ANIMAL_REVEAL ||
     animationStage === AnimationStage.COMPLETE;
 
+  console.log("ResultContainer - animationStage:", animationStage, "shouldShow:", shouldShow);
+
   // 레이아웃 완료 감지
   useEffect(() => {
     if (shouldShow && containerRef.current) {
@@ -46,7 +48,7 @@ export const ResultContainer = ({
     }
   }, [fusionResult, layoutReady]);
 
-  if (!shouldShow) {
+  if (!shouldShow || !fusionResult) {
     return null;
   }
 
@@ -56,7 +58,7 @@ export const ResultContainer = ({
   return (
     <motion.div
       ref={containerRef}
-      className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-white rounded-lg border-2 border-gray-300 shadow-2xl z-50"
+      className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-slate-800/90 backdrop-blur-sm rounded-lg border-2 border-emerald-400/80 shadow-2xl shadow-emerald-400/40 z-50"
       style={{ minWidth: "320px", minHeight: "320px" }}
       initial={{
         scale: 0,
@@ -77,15 +79,26 @@ export const ResultContainer = ({
     >
       {fusionResult && (
         <div className="w-full h-full flex items-center justify-center relative">
+          {/* 결과 컨테이너 상단 패널 */}
+          <div className="absolute top-0 left-0 right-0 bg-slate-900/90 border-b border-emerald-400/50 p-3 z-20 rounded-t-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                <span className="text-emerald-400 text-sm font-mono">FUSION RESULT</span>
+              </div>
+              <div className="text-emerald-300/80 text-xs font-mono">ID: #{fusionResult.userAnimalId}</div>
+            </div>
+          </div>
+
           {(!layoutReady || isLoading) && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-80 rounded-lg z-10">
-              <div className="text-gray-600">
-                {!layoutReady ? "준비 중..." : "로딩 중..."}
+            <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 rounded-lg z-10">
+              <div className="text-emerald-400 font-mono">
+                {!layoutReady ? "INITIALIZING..." : "PROCESSING..."}
               </div>
             </div>
           )}
           {layoutReady && (
-            <div className="w-full h-full relative">
+            <div className="w-full h-full relative pt-12 pb-12">
               <GLBViewerByChoi
                 glbUrl={fusionResult.imagePath}
                 width="100%"
@@ -93,6 +106,16 @@ export const ResultContainer = ({
               />
             </div>
           )}
+
+          {/* 결과 컨테이너 하단 패널 */}
+          <div className="absolute bottom-0 left-0 right-0 bg-slate-900/90 border-t border-emerald-400/50 p-3 z-20 rounded-b-lg">
+            <div className="text-emerald-400 text-center text-sm font-mono">
+              SPECIMEN #{fusionResult.userAnimalId}
+            </div>
+            <div className="text-emerald-300/60 text-center text-xs font-mono mt-1">
+              {fusionResult.isNft ? "NFT CERTIFIED" : "PROTOTYPE"}
+            </div>
+          </div>
         </div>
       )}
     </motion.div>

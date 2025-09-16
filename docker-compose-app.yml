@@ -2,8 +2,7 @@ version: '3.8'
 
 services:
   backend:
-    build: ./BE/twenty 
-    image: your-dockerhub-id/twenty-be:${IMAGE_TAG} 
+    image: yes130/twenty-be:${IMAGE_TAG} 
     container_name: "twenty-backend"
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -21,8 +20,7 @@ services:
       - twenty_network
 
   frontend:
-    build: ./frontend 
-    image: your-dockerhub-id/twenty-fe:${IMAGE_TAG}
+    image: yes130/twenty-fe:${IMAGE_TAG}
     container_name: "twenty-frontend"
     ports:
       - "80:80"

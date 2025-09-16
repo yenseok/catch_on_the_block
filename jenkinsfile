@@ -51,21 +51,23 @@ pipeline {
             }
         }
         
-        stage('Build & Push Docker Images') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: DOCKERHUB_CREDENTIALS_ID, passwordVariable: 'DOCKERHUB_PW', usernameVariable: 'DOCKERHUB_USER')]) {
-                    script {
-                        sh "echo ${DOCKERHUB_PW} | docker login -u ${DOCKERHUB_USER} --password-stdin"
+stage('Build & Push Docker Images') {
+    steps {
+        withCredentials([usernamePassword(credentialsId: DOCKERHUB_CREDENTIALS_ID, passwordVariable: 'DOCKERHUB_PW', usernameVariable: 'DOCKERHUB_USER')]) {
+            script {
+                sh "echo ${DOCKERHUB_PW} | docker login -u ${DOCKERHUB_USER} --password-stdin"
 
-                        sh "docker build -t ${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG} -f BE/twenty/Dockerfile ./BE/twenty"
-                        sh "docker push ${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG}"
+                sh 'cp $(find ./BE/twenty/build/libs -name "*.jar" | grep -v "plain.jar") ./BE/twenty/app.jar'
 
-                        sh "docker build --build-arg VITE_APP_BASE_URL=${VITE_APP_BASE_URL} -t ${DOCKER_FRONTEND_IMAGE}:${IMAGE_TAG} -f frontend/Dockerfile ./frontend"
-                        sh "docker push ${DOCKER_FRONTEND_IMAGE}:${IMAGE_TAG}"
-                    }
-                }
+                sh "docker build -t ${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG} -f BE/twenty/Dockerfile ./BE/twenty"
+                sh "docker push ${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG}"
+
+                sh "docker build --build-arg VITE_APP_BASE_URL=${VITE_APP_BASE_URL} -t ${DOCKER_FRONTEND_IMAGE}:${IMAGE_TAG} -f frontend/Dockerfile ./frontend"
+                sh "docker push ${DOCKER_FRONTEND_IMAGE}:${IMAGE_TAG}"
             }
         }
+    }
+}
         
         stage('Deploy to Server') {
             steps {

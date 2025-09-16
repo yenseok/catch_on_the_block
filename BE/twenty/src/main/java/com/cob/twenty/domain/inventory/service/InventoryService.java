@@ -56,6 +56,16 @@ public class InventoryService {
                 .toEntityFlux(DataBuffer.class);
     }
 
+    @Transactional(readOnly = true)
+    public byte[] getGlbFileAsBytes(String fileName) throws Exception {
+        return fastapiWebClient.get()
+                .uri("/models/{fileName}", fileName)
+                .accept(MediaType.parseMediaType(CONTENT_TYPE_GLB))
+                .retrieve()
+                .bodyToMono(byte[].class)
+                .block();
+    }
+
     /** (1) 업로드된 GLB 2개를 바로 조합 — DB 저장 없이 결과만 반환 */
     @Transactional
     public Mono<FusionResponse> fuseFromRawGlbs(byte[] glb1, byte[] glb2) {

@@ -93,13 +93,16 @@ pipeline {
 
     
     
-    post 
-        success {
-            echo 'Frontend + Backend 파이프라인 성공!'
-            cleanWs()
-        }
-        failure {
-            echo 'Frontend + Backend 파이프라인 실패'
-        }
+post { 
+    success {
+        echo '파이프라인 성공!'
+        cleanWs()
     }
+    failure {
+        echo '파이프라인 실패'
+    }
+    always {
+        echo '파이프라인이 종료되었습니다.'
+    }
+}
 }

@@ -51,10 +51,10 @@ export default function FusionPage() {
         <p className="text-gray-600 mb-6">동물을 2마리 선택해주세요.</p>
         <div className="flex gap-4">
           <button
-            onClick={() => navigate("/inventory")}
+            onClick={() => navigate("/")}
             className="px-6 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
           >
-            인벤토리로 돌아가기
+            홈으로
           </button>
           <button
             onClick={setTestAnimals}

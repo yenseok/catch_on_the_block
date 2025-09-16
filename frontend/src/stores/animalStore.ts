@@ -11,13 +11,13 @@ interface AnimalStore {
 const testAnimals: Animal[] = [
   {
     id: 1,
-    name: "말1",
-    glbUrl: "/assets/horse.glb",
+    name: "아기코끼리",
+    glbUrl: "/assets/BabyElephant.glb",
   },
   {
     id: 2,
-    name: "말2",
-    glbUrl: "/assets/horse-copy.glb",
+    name: "낙타",
+    glbUrl: "/assets/camel.glb",
   },
 ];
 

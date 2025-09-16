@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AnimationStage,
   type Animal,
@@ -23,6 +24,7 @@ export const FusionAnimation = ({
   fusionResult,
   onStartFusion,
 }: FusionAnimationProps) => {
+  const navigate = useNavigate();
   const [animationStage, setAnimationStage] = useState<AnimationStage>(
     AnimationStage.IDLE
   );
@@ -61,7 +63,7 @@ export const FusionAnimation = ({
       setAnimationStage(AnimationStage.MACHINE_WORKING);
     }, 4000);
 
-    // 3단계: 새 동물 등장 (7초 후)
+    // 4단계: 새 동물 등장 (5초 후)
     setTimeout(() => {
       setAnimationStage(AnimationStage.ANIMAL_REVEAL);
     }, 5000);
@@ -119,9 +121,8 @@ export const FusionAnimation = ({
     setParticles(newParticles);
   };
 
-  const handleReset = () => {
-    setAnimationStage(AnimationStage.IDLE);
-    setParticles([]);
+  const handleGoHome = () => {
+    navigate("/");
   };
 
   // 버튼 텍스트 결정 함수
@@ -130,7 +131,7 @@ export const FusionAnimation = ({
       case AnimationStage.IDLE:
         return "조합 시작";
       case AnimationStage.COMPLETE:
-        return "다시 하기";
+        return "홈으로 가기";
       default:
         return "조합 중...";
     }
@@ -184,7 +185,7 @@ export const FusionAnimation = ({
         className="absolute bottom-10 left-1/2 transform -translate-x-1/2 px-12 py-4 bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 text-white rounded-2xl font-bold text-xl shadow-2xl border border-white/20"
         onClick={
           animationStage === AnimationStage.COMPLETE
-            ? handleReset
+            ? handleGoHome
             : onStartFusion
         }
         disabled={isFusing && animationStage !== AnimationStage.COMPLETE}

@@ -18,7 +18,7 @@ public class UserAnimal {
 
     private Long userId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "animal_image_id")
     private AnimalImage animalImage;
 

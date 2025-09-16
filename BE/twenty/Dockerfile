@@ -1,14 +1,3 @@
-FROM openjdk:17-jdk-slim AS builder
-
-WORKDIR /app
-
-COPY build.gradle settings.gradle gradlew ./
-COPY gradle gradle
-
-COPY src src
-
-RUN chmod +x gradlew && ./gradlew bootJar
-
 FROM openjdk:17-slim
 
 WORKDIR /app

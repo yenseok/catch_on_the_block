@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./BE/twenty 
+    image: your-dockerhub-id/twenty-be:${IMAGE_TAG} 
+    container_name: "twenty-backend"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      SPRING_REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      - mysql
+      - redis
+    restart: always
+    networks:
+      - twenty_network
+
+  frontend:
+    build: ./frontend 
+    image: your-dockerhub-id/twenty-fe:${IMAGE_TAG}
+    container_name: "twenty-frontend"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro 
+    depends_on:
+      - backend
+    restart: always
+    networks:
+      - twenty_network
+
+  # FastAPI AI 서버 
+  # fastapi:
+  #   build: ./path/to/fastapi_project # FastAPI Dockerfile 경로
+  #   image: your-dockerhub-id/twenty-ai:${IMAGE_TAG}
+  #   container_name: "twenty-fastapi"
+  #   restart: always
+  #   networks:
+  #     - twenty_network
+
+networks:
+  twenty_network:
+    external: true

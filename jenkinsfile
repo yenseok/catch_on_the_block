@@ -69,27 +69,33 @@ stage('Build & Push Docker Images') {
     }
 }
         
-        stage('Deploy to Server') {
-            steps {
-                sshagent(credentials: [EC2_DEPLOY_KEY_ID]) {
-                    sh """
-                        ssh -o StrictHostKeyChecking=no ${EC2_USER}@${EC2_IP} '
+stage('Deploy to Server') {
+    steps {
+        sshagent(credentials: [EC2_DEPLOY_KEY_ID]) {
+            sh """
+                ssh -o StrictHostKeyChecking=no ${EC2_USER}@${EC2_IP} '
+                
+                set -e
 
-                        cd ${PROJECT_ROOT_ON_EC2}
+                cd /home/ubuntu/app/S13P21A208
 
-                        git pull origin release
+                echo "현재 작업 위치: $(pwd)"
+                echo "현재 폴더 파일 목록:"
+                ls -la
+                
+                git pull origin release
+                
+                echo "BACKEND_IMAGE=${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG}" > .env.app
+                echo "FRONTEND_IMAGE=${DOCK_FRONTEND_IMAGE}:${IMAGE_TAG}" >> .env.app
 
-                        echo "BACKEND_IMAGE=${DOCKER_BACKEND_IMAGE}:${IMAGE_TAG}" > .env.app
-                        echo "FRONTEND_IMAGE=${DOCKER_FRONTEND_IMAGE}:${IMAGE_TAG}" >> .env.app
-
-                        docker compose --env-file .env.prod --env-file .env.app -f docker-compose-infra.yml -f docker-compose-app.yml up -d --force-recreate
-
-                        docker image prune -f
-                        '
-                    """
-                }
-            }
+                docker compose --env-file .env.prod --env-file .env.app -f docker-compose-infra.yml -f docker-compose-app.yml up -d --force-recreate
+                
+                docker image prune -f
+                '
+            """
         }
+    }
+}
     }
         
 

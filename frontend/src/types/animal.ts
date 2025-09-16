@@ -18,5 +18,6 @@ export enum AnimationStage {
   CREATING = "creating", // 생성 단계
   MACHINE_WORKING = "machine_working", // 기계 작동 단계
   ANIMAL_REVEAL = "animal_reveal", // 새 동물 등장
+  DISAPPEARING = "disappearing", // 결과 동물 사라짐
   COMPLETE = "complete", // 완료
 }

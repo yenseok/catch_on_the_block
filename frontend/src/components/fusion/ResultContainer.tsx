@@ -19,7 +19,9 @@ export const ResultContainer = ({
 
   const shouldShow =
     animationStage === AnimationStage.ANIMAL_REVEAL ||
-    animationStage === AnimationStage.COMPLETE;
+    animationStage === AnimationStage.DISAPPEARING;
+
+  const isDisappearing = animationStage === AnimationStage.DISAPPEARING;
 
   console.log("ResultContainer - animationStage:", animationStage, "shouldShow:", shouldShow);
 
@@ -66,15 +68,16 @@ export const ResultContainer = ({
         y: 20,
       }}
       animate={{
-        scale: 1,
-        opacity: 1,
-        y: 0,
+        scale: isDisappearing ? 0 : 1,
+        opacity: isDisappearing ? 0 : 1,
+        y: isDisappearing ? -20 : 0,
       }}
       transition={{
         type: "spring",
         stiffness: 150,
         damping: 25,
-        delay: 0.5,
+        delay: isDisappearing ? 0 : 0.5,
+        duration: isDisappearing ? 1 : undefined,
       }}
     >
       {fusionResult && (

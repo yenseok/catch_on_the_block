@@ -19,6 +19,7 @@ interface FusionAnimationProps {
   fusionResult: FusionResult | null;
   onStartFusion: () => void;
   hideControlButton?: boolean;
+  onAnimationStageChange?: (stage: AnimationStage) => void;
 }
 
 export const FusionAnimation = ({
@@ -27,22 +28,34 @@ export const FusionAnimation = ({
   fusionResult,
   onStartFusion,
   hideControlButton,
+  onAnimationStageChange,
 }: FusionAnimationProps) => {
   const navigate = useNavigate();
   const [animationStage, setAnimationStage] = useState<AnimationStage>(
     AnimationStage.IDLE
   );
+
+  // 애니메이션 상태 변경 시 부모에게 알림
+  const updateAnimationStage = useCallback((stage: AnimationStage) => {
+    setAnimationStage(stage);
+    onAnimationStageChange?.(stage);
+  }, [onAnimationStageChange]);
   // 파티클은 카드 연출로 대체되어 미사용 상태
 
   // isFusing 상태가 변경되면 애니메이션 시작
   // startAnimation은 아래에서 useCallback으로 정의되므로 의존성 경고를 피하려면 먼저 선언되어야 합니다.
-  // fusionResult가 도착하고 화면에 표시된 후 완료 상태로
+  // fusionResult가 도착하고 화면에 표시된 후 사라짐 처리
   const handleResultDisplayed = useCallback(() => {
-    // 결과가 실제로 화면에 표시된 후 완료 처리 (2초 지연)
+    // 결과가 실제로 화면에 표시된 후 5초 뒤 사라짐
     setTimeout(() => {
-      setAnimationStage(AnimationStage.COMPLETE);
-    }, 2000);
-  }, []);
+      updateAnimationStage(AnimationStage.DISAPPEARING);
+    }, 5000);
+
+    // 사라짐 애니메이션 후 완료 처리 (1초 추가)
+    setTimeout(() => {
+      updateAnimationStage(AnimationStage.COMPLETE);
+    }, 6000);
+  }, [updateAnimationStage]);
 
   useEffect(() => {
     if (fusionResult && animationStage === AnimationStage.ANIMAL_REVEAL) {
@@ -52,23 +65,23 @@ export const FusionAnimation = ({
 
   const startAnimation = useCallback(async () => {
     // 1단계: 동물들이 중앙으로 집결
-    setAnimationStage(AnimationStage.PARTICLE_CONVERGENCE);
+    updateAnimationStage(AnimationStage.PARTICLE_CONVERGENCE);
 
     // 2단계: 동물들이 페이드아웃 (1.5초 후)
     setTimeout(() => {
-      setAnimationStage(AnimationStage.PARTICLE_TRANSFORMATION);
+      updateAnimationStage(AnimationStage.PARTICLE_TRANSFORMATION);
     }, 1500);
 
     // 3단계: 기계 작동 (3.5초 후)
     setTimeout(() => {
-      setAnimationStage(AnimationStage.MACHINE_WORKING);
+      updateAnimationStage(AnimationStage.MACHINE_WORKING);
     }, 3500);
 
     // 4단계: 새 동물 등장 (4.5초 후)
     setTimeout(() => {
-      setAnimationStage(AnimationStage.ANIMAL_REVEAL);
+      updateAnimationStage(AnimationStage.ANIMAL_REVEAL);
     }, 4500);
-  }, []);
+  }, [updateAnimationStage]);
 
   useEffect(() => {
     if (isFusing && animationStage === AnimationStage.IDLE) {

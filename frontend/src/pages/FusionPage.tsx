@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { useAnimalStore } from "../stores/animalStore";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { fusionApi } from "../api/fusionApi";
 import type { FusionResult } from "../types/animal";
+import { AnimationStage } from "../types/animal";
 import { FusionAnimation } from "../components/fusion/FusionAnimation";
 import {
   FusionMixerPanel,
@@ -12,9 +13,29 @@ import {
 
 export default function FusionPage() {
   const navigate = useNavigate();
-  const { selectedAnimals, setTestAnimals } = useAnimalStore();
+  const { selectedAnimals, setTestAnimals, clearSelectedAnimals } = useAnimalStore();
   const [isFusing, setIsFusing] = useState(false);
   const [fusionResult, setFusionResult] = useState<FusionResult | null>(null);
+  const [animationStage, setAnimationStage] = useState<AnimationStage>(AnimationStage.IDLE);
+
+  // 애니메이션 완료 시 자동 초기화
+  useEffect(() => {
+    if (animationStage === AnimationStage.COMPLETE) {
+      // 완료 상태에서 1초 후 자동으로 모든 데이터 초기화
+      const timer = setTimeout(() => {
+        clearSelectedAnimals(); // 선택된 동물 초기화
+        setFusionResult(null);   // 융합 결과 초기화
+        setIsFusing(false);      // 융합 상태 초기화
+        setAnimationStage(AnimationStage.IDLE); // 애니메이션 상태 초기화
+      }, 1000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [animationStage, clearSelectedAnimals]);
+
+  const handleAnimationStageChange = (stage: AnimationStage) => {
+    setAnimationStage(stage);
+  };
 
   const handleStartFusion = async () => {
     if (isFusing || selectedAnimals.length !== 2) return;
@@ -120,6 +141,7 @@ export default function FusionPage() {
               fusionResult={fusionResult}
               onStartFusion={handleStartFusion}
               hideControlButton
+              onAnimationStageChange={handleAnimationStageChange}
             />
           </div>
         </div>

@@ -22,6 +22,7 @@ export const AnimalContainer = ({
   const shouldHide = [
     AnimationStage.MACHINE_WORKING,
     AnimationStage.ANIMAL_REVEAL,
+    AnimationStage.DISAPPEARING,
     AnimationStage.COMPLETE,
   ].includes(animationStage);
 

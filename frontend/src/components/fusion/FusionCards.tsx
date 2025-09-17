@@ -4,7 +4,7 @@ import {
   type Animal,
   type FusionResult,
 } from "../../types/animal";
-import { GLBViewer } from "../../pages/GLBViewer";
+import { GLBViewer } from "../../utils/GLBViewer";
 
 interface FusionCardsProps {
   selectedAnimals: Animal[];

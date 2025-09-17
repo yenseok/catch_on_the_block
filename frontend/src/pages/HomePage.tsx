@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { FeatureCard } from "../components/common/FeatureCard";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ export default function HomePage() {
       </div>
 
       {/* 메인 콘텐츠 */}
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4">
+      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 pt-16 pb-16">
         {/* 타이틀 섹션 */}
         <motion.div
           className="text-center mb-16"
@@ -72,79 +73,57 @@ export default function HomePage() {
           </motion.div>
         </motion.div>
 
-        {/* 버튼 섹션 */}
+        {/* 기능 카드 섹션 */}
         <motion.div
-          className="flex flex-col md:flex-row gap-6"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-7xl w-full"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.5, duration: 1 }}
         >
-          {/* 융합 실험실 버튼 */}
-          <motion.button
+          <FeatureCard
+            title="FUSION LABORATORY"
+            description="Combine different species to create unique hybrid creatures. Advanced genetic algorithms ensure each fusion is one-of-a-kind."
+            icon="🧬"
+            features={[
+              "Real-time 3D visualization",
+              "Advanced genetic algorithms",
+              "Unique trait inheritance",
+            ]}
+            buttonText="ENTER LAB"
+            colorTheme="emerald"
             onClick={() => navigate("/fusion")}
-            className="px-8 py-4 bg-gradient-to-r from-emerald-600 to-cyan-600 text-white rounded-xl font-mono text-lg border border-emerald-400/50 shadow-lg shadow-emerald-400/20"
-            whileHover={{
-              scale: 1.05,
-              y: -2,
-              boxShadow: "0 20px 40px rgba(34, 197, 94, 0.3)",
-            }}
-            whileTap={{ scale: 0.98 }}
-            animate={{
-              boxShadow: [
-                "0 0 0px rgba(34, 197, 94, 0)",
-                "0 0 30px rgba(34, 197, 94, 0.4)",
-                "0 0 0px rgba(34, 197, 94, 0)",
-              ],
-            }}
-            transition={{
-              boxShadow: {
-                duration: 2,
-                repeat: Infinity,
-                ease: "easeInOut",
-              },
-              scale: { type: "spring", stiffness: 400, damping: 17 },
-              y: { type: "spring", stiffness: 400, damping: 17 },
-            }}
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-3 h-3 bg-emerald-300 rounded-full animate-pulse"></div>
-              <span>ENTER FUSION LAB</span>
-            </div>
-          </motion.button>
+            delay={1.7}
+          />
 
-          {/* 인벤토리 버튼 */}
-          <motion.button
+          <FeatureCard
+            title="SPECIMEN INVENTORY"
+            description="Manage your collection of digital creatures. View detailed stats, organize by traits, and track your genetic discoveries."
+            icon="📦"
+            features={[
+              "Interactive 3D gallery",
+              "Detailed trait analysis",
+              "Rarity classification",
+            ]}
+            buttonText="VIEW INVENTORY"
+            colorTheme="cyan"
             onClick={() => navigate("/inventory")}
-            className="px-8 py-4 bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-xl font-mono text-lg border border-cyan-400/50 hover:from-cyan-500 hover:to-blue-500 transition-all duration-200"
-            whileHover={{
-              scale: 1.05,
-              y: -2,
-              boxShadow: "0 20px 40px rgba(6, 182, 212, 0.3)",
-            }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-3 h-3 bg-cyan-300 rounded-full"></div>
-              <span>VIEW INVENTORY</span>
-            </div>
-          </motion.button>
+            delay={1.9}
+          />
 
-          {/* 거래소 버튼 */}
-          <motion.button
+          <FeatureCard
+            title="DIGITAL EXCHANGE"
+            description="Trade your creatures with other collectors. Discover rare specimens and build the ultimate genetic collection."
+            icon="💎"
+            features={[
+              "Secure blockchain trading",
+              "Live market analytics",
+              "Instant verification",
+            ]}
+            buttonText="ENTER EXCHANGE"
+            colorTheme="purple"
             onClick={() => navigate("/marketplace")}
-            className="px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-mono text-lg border border-purple-400/50 hover:from-purple-500 hover:to-pink-500 transition-all duration-200"
-            whileHover={{
-              scale: 1.05,
-              y: -2,
-              boxShadow: "0 20px 40px rgba(147, 51, 234, 0.3)",
-            }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <div className="flex items-center space-x-3">
-              <div className="w-3 h-3 bg-purple-300 rounded-full animate-pulse"></div>
-              <span>DIGITAL MARKETPLACE</span>
-            </div>
-          </motion.button>
+            delay={2.1}
+          />
         </motion.div>
 
         {/* 상태 정보 */}
@@ -157,9 +136,13 @@ export default function HomePage() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center space-x-2">
               <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-              <span className="text-emerald-400 text-sm font-mono">FACILITY STATUS</span>
+              <span className="text-emerald-400 text-sm font-mono">
+                FACILITY STATUS
+              </span>
             </div>
-            <span className="text-emerald-300/60 text-xs font-mono">CLEARANCE LEVEL: ALPHA</span>
+            <span className="text-emerald-300/60 text-xs font-mono">
+              CLEARANCE LEVEL: ALPHA
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-4 text-sm font-mono">
             <div>

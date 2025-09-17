@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { type Animal, AnimationStage } from "../../types/animal";
-import { GLBViewerByChoi } from "../../pages/GLBViewerByChoi";
+import { GLBViewer } from "../../pages/GLBViewer";
 import { useState, useEffect } from "react";
 
 interface AnimalContainerProps {
@@ -52,7 +52,7 @@ export const AnimalContainer = ({
       }}
     >
       {glbReady ? (
-        <GLBViewerByChoi glbUrl={animal.glbUrl} width="100%" height="100%" />
+        <GLBViewer glbUrl={animal.glbUrl} width="100%" height="100%" />
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-slate-900/60">
           <div className="text-emerald-400 text-sm font-mono">LOADING...</div>

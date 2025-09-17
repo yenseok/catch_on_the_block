@@ -1,6 +1,6 @@
 import { AnimationStage } from "../../types/animal";
 import type { FusionResult } from "../../types/animal";
-import { GLBViewerByChoi } from "../../pages/GLBViewerByChoi";
+import { GLBViewer } from "../../pages/GLBViewer";
 import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -112,7 +112,7 @@ export const ResultContainer = ({
           )}
           {layoutReady && (
             <div className="w-full h-full relative pt-12 pb-12">
-              <GLBViewerByChoi
+              <GLBViewer
                 glbUrl={fusionResult.imagePath}
                 width="100%"
                 height="100%"

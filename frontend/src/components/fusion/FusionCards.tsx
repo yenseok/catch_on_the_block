@@ -4,7 +4,7 @@ import {
   type Animal,
   type FusionResult,
 } from "../../types/animal";
-import { GLBViewerByChoi } from "../../pages/GLBViewerByChoi";
+import { GLBViewer } from "../../pages/GLBViewer";
 
 interface FusionCardsProps {
   selectedAnimals: Animal[];
@@ -53,7 +53,7 @@ export const FusionCards = ({
           transition={{ type: "spring", stiffness: 220, damping: 20 }}
         >
           <div className="h-48 bg-gradient-to-br from-indigo-200/60 to-pink-200/60 overflow-hidden">
-            <GLBViewerByChoi glbUrl={left.glbUrl} width="100%" height="100%" />
+            <GLBViewer glbUrl={left.glbUrl} width="100%" height="100%" />
           </div>
           <div className="p-3">
             <div className="text-sm text-gray-500">슬롯 1</div>
@@ -77,7 +77,7 @@ export const FusionCards = ({
           transition={{ type: "spring", stiffness: 220, damping: 20 }}
         >
           <div className="h-48 bg-gradient-to-br from-blue-200/60 to-emerald-200/60 overflow-hidden">
-            <GLBViewerByChoi glbUrl={right.glbUrl} width="100%" height="100%" />
+            <GLBViewer glbUrl={right.glbUrl} width="100%" height="100%" />
           </div>
           <div className="p-3">
             <div className="text-sm text-gray-500">슬롯 2</div>
@@ -114,7 +114,7 @@ export const FusionCards = ({
         >
           <div className="h-56 bg-gradient-to-br from-purple-200/60 to-pink-200/60 relative overflow-hidden">
             <div className="absolute inset-0 rounded-2xl shadow-inner" />
-            <GLBViewerByChoi
+            <GLBViewer
               glbUrl={fusionResult.imagePath}
               width="100%"
               height="100%"

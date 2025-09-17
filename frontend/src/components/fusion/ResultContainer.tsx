@@ -3,16 +3,20 @@ import type { FusionResult } from "../../types/animal";
 import { GLBViewerByChoi } from "../../pages/GLBViewerByChoi";
 import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 
 interface ResultContainerProps {
   fusionResult: FusionResult | null;
   animationStage: AnimationStage;
+  onCloseResult?: () => void;
 }
 
 export const ResultContainer = ({
   fusionResult,
   animationStage,
+  onCloseResult,
 }: ResultContainerProps) => {
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   const [layoutReady, setLayoutReady] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -23,7 +27,12 @@ export const ResultContainer = ({
 
   const isDisappearing = animationStage === AnimationStage.DISAPPEARING;
 
-  console.log("ResultContainer - animationStage:", animationStage, "shouldShow:", shouldShow);
+  console.log(
+    "ResultContainer - animationStage:",
+    animationStage,
+    "shouldShow:",
+    shouldShow
+  );
 
   // 레이아웃 완료 감지
   useEffect(() => {
@@ -53,9 +62,6 @@ export const ResultContainer = ({
   if (!shouldShow || !fusionResult) {
     return null;
   }
-
-  console.log("ResultContainer - fusionResult:", fusionResult);
-  console.log("ResultContainer - imagePath:", fusionResult?.imagePath);
 
   return (
     <motion.div
@@ -87,9 +93,13 @@ export const ResultContainer = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-                <span className="text-emerald-400 text-sm font-mono">FUSION RESULT</span>
+                <span className="text-emerald-400 text-sm font-mono">
+                  FUSION RESULT
+                </span>
               </div>
-              <div className="text-emerald-300/80 text-xs font-mono">ID: #{fusionResult.userAnimalId}</div>
+              <div className="text-emerald-300/80 text-xs font-mono">
+                ID: #{fusionResult.userAnimalId}
+              </div>
             </div>
           </div>
 
@@ -112,12 +122,28 @@ export const ResultContainer = ({
 
           {/* 결과 컨테이너 하단 패널 */}
           <div className="absolute bottom-0 left-0 right-0 bg-slate-900/90 border-t border-emerald-400/50 p-3 z-20 rounded-b-lg">
-            <div className="text-emerald-400 text-center text-sm font-mono">
+            <div className="text-emerald-400 text-center text-sm font-mono mb-2">
               SPECIMEN #{fusionResult.userAnimalId}
             </div>
-            <div className="text-emerald-300/60 text-center text-xs font-mono mt-1">
+            <div className="text-emerald-300/60 text-center text-xs font-mono mb-3">
               {fusionResult.isNft ? "NFT CERTIFIED" : "PROTOTYPE"}
             </div>
+
+            {/* 인벤토리 저장 버튼 */}
+            <motion.button
+              onClick={() => {
+                onCloseResult?.();
+                navigate("/inventory");
+              }}
+              className="w-full py-2 px-4 bg-gradient-to-r from-emerald-600 to-cyan-600 text-white rounded-lg font-mono text-sm border border-emerald-400/50 hover:from-emerald-500 hover:to-cyan-500 transition-all duration-200"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <div className="flex items-center justify-center space-x-2">
+                <div className="w-2 h-2 bg-emerald-300 rounded-full"></div>
+                <span>GO TO INVENTORY</span>
+              </div>
+            </motion.button>
           </div>
         </div>
       )}

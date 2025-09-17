@@ -6,12 +6,8 @@ import {
   type FusionResult,
 } from "../../types/animal";
 import { AnimalContainer } from "./AnimalContainer";
-// import { ParticleSystem } from "./ParticleSystem";
 import { ResultContainer } from "./ResultContainer";
-// import { FusionMachine } from "./FusionMachine";
-// import { FusionCards } from "./FusionCards";
 import { motion } from "framer-motion";
-// import { FusionMachine } from "./FusionMachine";
 
 interface FusionAnimationProps {
   selectedAnimals: Animal[];
@@ -36,32 +32,26 @@ export const FusionAnimation = ({
   );
 
   // 애니메이션 상태 변경 시 부모에게 알림
-  const updateAnimationStage = useCallback((stage: AnimationStage) => {
-    setAnimationStage(stage);
-    onAnimationStageChange?.(stage);
-  }, [onAnimationStageChange]);
+  const updateAnimationStage = useCallback(
+    (stage: AnimationStage) => {
+      setAnimationStage(stage);
+      onAnimationStageChange?.(stage);
+    },
+    [onAnimationStageChange]
+  );
   // 파티클은 카드 연출로 대체되어 미사용 상태
 
   // isFusing 상태가 변경되면 애니메이션 시작
   // startAnimation은 아래에서 useCallback으로 정의되므로 의존성 경고를 피하려면 먼저 선언되어야 합니다.
-  // fusionResult가 도착하고 화면에 표시된 후 사라짐 처리
-  const handleResultDisplayed = useCallback(() => {
-    // 결과가 실제로 화면에 표시된 후 5초 뒤 사라짐
-    setTimeout(() => {
-      updateAnimationStage(AnimationStage.DISAPPEARING);
-    }, 5000);
+  // 수동으로 결과를 닫는 함수
+  const handleCloseResult = useCallback(() => {
+    updateAnimationStage(AnimationStage.DISAPPEARING);
 
-    // 사라짐 애니메이션 후 완료 처리 (1초 추가)
+    // 사라짐 애니메이션 후 완료 처리 (1초 후)
     setTimeout(() => {
       updateAnimationStage(AnimationStage.COMPLETE);
-    }, 6000);
+    }, 1000);
   }, [updateAnimationStage]);
-
-  useEffect(() => {
-    if (fusionResult && animationStage === AnimationStage.ANIMAL_REVEAL) {
-      handleResultDisplayed();
-    }
-  }, [fusionResult, animationStage, handleResultDisplayed]);
 
   const startAnimation = useCallback(async () => {
     // 1단계: 동물들이 중앙으로 집결
@@ -88,8 +78,6 @@ export const FusionAnimation = ({
       startAnimation();
     }
   }, [isFusing, animationStage, startAnimation]);
-
-  // 파티클 생성 로직은 카드 결합 연출로 대체됨
 
   const handleGoHome = () => {
     navigate("/");
@@ -130,20 +118,11 @@ export const FusionAnimation = ({
         </div>
       )}
 
-      {/* 카드 결합 연출은 비활성화 */}
-      {/* <FusionCards
-        selectedAnimals={selectedAnimals}
-        fusionResult={fusionResult}
-        animationStage={animationStage}
-      /> */}
-
-      {/* 기계/파티클 비활성화 */}
-      {/* <FusionMachine animationStage={animationStage} particles={particles} /> */}
-
       {/* 결과 컨테이너 */}
       <ResultContainer
         fusionResult={fusionResult}
         animationStage={animationStage}
+        onCloseResult={handleCloseResult}
       />
 
       {/* 조합 버튼 (옵션) */}

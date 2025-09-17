@@ -137,41 +137,13 @@ export const GLBViewerByChoi: React.FC<GLBViewerProps> = ({
           <ambientLight intensity={0.5} />
           <directionalLight position={[10, 10, 5]} intensity={1} />
 
-          <GLBErrorBoundary
-            fallback={
-              <mesh>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color="red" />
-              </mesh>
-            }
-          >
-            <Suspense
-              fallback={
-                <mesh>
-                  <boxGeometry args={[1, 1, 1]} />
-                  <meshStandardMaterial color="gray" />
-                </mesh>
-              }
-            >
+          <GLBErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
               <GLBModel glbUrl={normalizedGlbUrl} />
             </Suspense>
           </GLBErrorBoundary>
         </Canvas>
-      ) : (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(0,0,0,0.1)",
-            borderRadius: "8px"
-          }}
-        >
-          <div style={{ color: "#666" }}>Loading 3D Model...</div>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 };

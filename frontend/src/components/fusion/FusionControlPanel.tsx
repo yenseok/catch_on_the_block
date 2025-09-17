@@ -1,19 +1,19 @@
 import { type Animal } from "../../types/animal";
 import { useMemo } from "react";
 
-interface FusionMixerPanelProps {
+interface FusionControlPanelProps {
   selectedAnimals: Animal[];
   isFusing: boolean;
   onStartFusion: () => void;
   onGoHome: () => void;
 }
 
-export const FusionMixerPanel = ({
+export const FusionControlPanel = ({
   selectedAnimals,
   isFusing,
   onStartFusion,
   onGoHome,
-}: FusionMixerPanelProps) => {
+}: FusionControlPanelProps) => {
   const canFuse = useMemo(
     () => selectedAnimals.length === 2 && !isFusing,
     [selectedAnimals, isFusing]
@@ -26,9 +26,13 @@ export const FusionMixerPanel = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-            <h2 className="text-emerald-400 text-lg font-mono tracking-wider">FUSION CONTROL</h2>
+            <h2 className="text-emerald-400 text-lg font-mono tracking-wider">
+              FUSION CONTROL
+            </h2>
           </div>
-          <div className="text-emerald-300/60 text-xs font-mono">PROTOCOL V2.1</div>
+          <div className="text-emerald-300/60 text-xs font-mono">
+            PROTOCOL V2.1
+          </div>
         </div>
       </div>
 
@@ -44,23 +48,33 @@ export const FusionMixerPanel = ({
               key={idx}
               className={`p-3 rounded border min-h-16 transition-colors ${
                 selectedAnimals[idx]
-                  ? 'border-emerald-400/60 bg-emerald-400/10'
-                  : 'border-slate-500/40 bg-slate-900/40'
+                  ? "border-emerald-400/60 bg-emerald-400/10"
+                  : "border-slate-500/40 bg-slate-900/40"
               }`}
             >
               {selectedAnimals[idx] ? (
                 <div>
-                  <div className="text-emerald-300/80 text-xs font-mono">SLOT {idx + 1} - LOADED</div>
-                  <div className="text-emerald-400 font-mono text-sm mt-1">{selectedAnimals[idx].name.toUpperCase()}</div>
+                  <div className="text-emerald-300/80 text-xs font-mono">
+                    SLOT {idx + 1} - LOADED
+                  </div>
+                  <div className="text-emerald-400 font-mono text-sm mt-1">
+                    {selectedAnimals[idx].name.toUpperCase()}
+                  </div>
                   <div className="flex items-center space-x-1 mt-1">
                     <div className="w-1 h-1 bg-emerald-400 rounded-full animate-pulse"></div>
-                    <div className="text-emerald-300/60 text-xs font-mono">READY</div>
+                    <div className="text-emerald-300/60 text-xs font-mono">
+                      READY
+                    </div>
                   </div>
                 </div>
               ) : (
                 <div>
-                  <div className="text-slate-400/60 text-xs font-mono">SLOT {idx + 1} - EMPTY</div>
-                  <div className="text-slate-400/40 text-xs font-mono mt-1">AWAITING SPECIMEN</div>
+                  <div className="text-slate-400/60 text-xs font-mono">
+                    SLOT {idx + 1} - EMPTY
+                  </div>
+                  <div className="text-slate-400/40 text-xs font-mono mt-1">
+                    AWAITING SPECIMEN
+                  </div>
                 </div>
               )}
             </div>
@@ -70,7 +84,9 @@ export const FusionMixerPanel = ({
 
       {/* 시스템 상태 알림 */}
       <div className="p-3 rounded border border-yellow-400/30 bg-yellow-400/5 mb-4">
-        <div className="text-yellow-400 text-xs font-mono">PROTOCOL WARNING:</div>
+        <div className="text-yellow-400 text-xs font-mono">
+          PROTOCOL WARNING:
+        </div>
         <div className="text-yellow-300/80 text-xs font-mono mt-1">
           Fusion reaction will cause irreversible specimen transformation
         </div>
@@ -88,8 +104,12 @@ export const FusionMixerPanel = ({
           }`}
         >
           <div className="flex items-center justify-center space-x-2">
-            {isFusing && <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>}
-            <span>{isFusing ? "FUSION IN PROGRESS..." : "INITIATE FUSION"}</span>
+            {isFusing && (
+              <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+            )}
+            <span>
+              {isFusing ? "FUSION IN PROGRESS..." : "INITIATE FUSION"}
+            </span>
           </div>
         </button>
 
@@ -97,15 +117,19 @@ export const FusionMixerPanel = ({
           onClick={onGoHome}
           className="w-full px-4 py-2 rounded border border-slate-400/60 bg-slate-600/20 text-slate-300 hover:bg-slate-600/40 font-mono text-sm transition-colors"
         >
-          RETURN TO BASE
+          RETURN TO HOME
         </button>
 
         {/* 시스템 상태 표시 */}
         <div className="flex items-center justify-between text-xs font-mono mt-2">
           <div className="flex items-center space-x-2">
-            <div className={`w-2 h-2 rounded-full ${canFuse ? 'bg-emerald-400' : 'bg-slate-500'}`}></div>
-            <span className={canFuse ? 'text-emerald-400' : 'text-slate-400'}>
-              {canFuse ? 'SYSTEM READY' : 'SYSTEM STANDBY'}
+            <div
+              className={`w-2 h-2 rounded-full ${
+                canFuse ? "bg-emerald-400" : "bg-slate-500"
+              }`}
+            ></div>
+            <span className={canFuse ? "text-emerald-400" : "text-slate-400"}>
+              {canFuse ? "SYSTEM READY" : "SYSTEM STANDBY"}
             </span>
           </div>
           <div className="text-slate-400">

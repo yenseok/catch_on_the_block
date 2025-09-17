@@ -6,7 +6,7 @@ import type { FusionResult } from "../types/animal";
 import { AnimationStage } from "../types/animal";
 import { FusionAnimation } from "../components/fusion/FusionAnimation";
 import {
-  FusionMixerPanel,
+  FusionControlPanel,
   FusionInventoryPanel,
   FusionProgressBar,
 } from "../components/fusion";
@@ -18,7 +18,7 @@ export default function FusionPage() {
   const [fusionResult, setFusionResult] = useState<FusionResult | null>(null);
   const [animationStage, setAnimationStage] = useState<AnimationStage>(AnimationStage.IDLE);
 
-  // 애니메이션 완료 시 자동 초기화
+  // 애니메이션 완료 시 수동 초기화
   useEffect(() => {
     if (animationStage === AnimationStage.COMPLETE) {
       // 완료 상태에서 1초 후 자동으로 모든 데이터 초기화
@@ -60,7 +60,7 @@ export default function FusionPage() {
         const mockResult: FusionResult = {
           userAnimalId: 3,
           animalImageId: 3,
-          imagePath: "/assets/horse-copy2.glb",
+          imagePath: "/assets/horse.glb",
           isNft: false,
         };
         setFusionResult(mockResult);
@@ -70,7 +70,7 @@ export default function FusionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-emerald-900 relative overflow-hidden">
+    <div className="h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-emerald-900 relative overflow-hidden flex flex-col">
       {/* 실험실 배경 효과 */}
       <div className="absolute inset-0 opacity-20">
         {/* 격자 패턴 */}
@@ -113,14 +113,14 @@ export default function FusionPage() {
         </div>
       </div>
 
-      <div className="relative z-10 grid grid-cols-12 gap-6 p-6">
+      <div className="relative z-10 grid grid-cols-12 gap-4 p-4 flex-1 min-h-0">
         {/* 좌측: 인벤토리 */}
         <div className="col-span-12 md:col-span-3">
           <FusionInventoryPanel onSetTest={setTestAnimals} />
         </div>
 
         {/* 중앙: 3D 융합 씬 */}
-        <div className="col-span-12 md:col-span-6 relative h-[70vh] md:h-[82vh]">
+        <div className="col-span-12 md:col-span-6 relative h-full">
           {/* 실험실 컨테이너 */}
           <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
             {/* 컨테이너 상단 패널 */}
@@ -148,7 +148,7 @@ export default function FusionPage() {
 
         {/* 우측: 믹서/컨트롤 */}
         <div className="col-span-12 md:col-span-3">
-          <FusionMixerPanel
+          <FusionControlPanel
             selectedAnimals={selectedAnimals}
             isFusing={isFusing}
             onStartFusion={handleStartFusion}
@@ -158,9 +158,9 @@ export default function FusionPage() {
       </div>
 
       {/* 하단 진행 바 */}
-      <div className="relative z-10 px-6 pb-6">
-        <div className="bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 p-4">
-          <div className="flex items-center space-x-3 mb-3">
+      <div className="relative z-10 px-4 pb-4 flex-shrink-0">
+        <div className="bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 p-3">
+          <div className="flex items-center space-x-3 mb-2">
             <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
             <span className="text-emerald-400 text-sm font-mono">
               EXPERIMENT PROGRESS

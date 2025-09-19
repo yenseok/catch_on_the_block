@@ -5,82 +5,51 @@ export default function HomePage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 relative overflow-hidden">
-      {/* 우주선 대시보드 배경 */}
-      <div className="absolute inset-0">
-        {/* 메인 그리드 */}
+    <div className="h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-emerald-900 relative overflow-hidden flex flex-col">
+      {/* 실험실 배경 효과 */}
+      <div className="absolute inset-0 opacity-20">
+        {/* 격자 패턴 */}
         <div
-          className="absolute inset-0 opacity-10"
+          className="absolute inset-0"
           style={{
             backgroundImage: `
-            radial-gradient(circle at 2px 2px, rgba(34, 197, 94, 0.3) 1px, transparent 0),
             linear-gradient(rgba(34, 197, 94, 0.1) 1px, transparent 1px),
             linear-gradient(90deg, rgba(34, 197, 94, 0.1) 1px, transparent 1px)
           `,
-            backgroundSize: "50px 50px, 50px 50px, 50px 50px",
+            backgroundSize: "50px 50px",
           }}
         ></div>
 
-        {/* 레이더 스캔 원 */}
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <motion.div
-            className="w-96 h-96 border border-emerald-400/20 rounded-full"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-          >
-            <motion.div
-              className="absolute top-0 left-1/2 w-px h-1/2 bg-gradient-to-b from-emerald-400/60 to-transparent origin-bottom"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-            ></motion.div>
-          </motion.div>
-        </div>
+        {/* 원형 스캔 라인 */}
+        <div className="absolute top-20 left-20 w-96 h-96 border border-emerald-400/30 rounded-full animate-pulse"></div>
+        <div className="absolute bottom-20 right-20 w-64 h-64 border border-cyan-400/30 rounded-full animate-pulse delay-500"></div>
 
-        {/* HUD 스캔 라인들 */}
-        <div className="absolute inset-0">
-          <motion.div
-            className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent"
-            animate={{ y: ["0vh", "100vh"] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-          ></motion.div>
-          <motion.div
-            className="absolute top-0 left-0 w-px h-full bg-gradient-to-b from-transparent via-emerald-400/60 to-transparent"
-            animate={{ x: ["0vw", "100vw"] }}
-            transition={{
-              duration: 8,
-              repeat: Infinity,
-              ease: "linear",
-              delay: 2,
-            }}
-          ></motion.div>
+        {/* 수직 라인들 */}
+        <div className="absolute left-1/4 top-0 w-px h-full bg-gradient-to-b from-transparent via-emerald-400/20 to-transparent"></div>
+        <div className="absolute right-1/4 top-0 w-px h-full bg-gradient-to-b from-transparent via-cyan-400/20 to-transparent"></div>
+      </div>
+
+      {/* 상단 실험실 헤더 */}
+      <div className="relative z-10 bg-slate-800/80 backdrop-blur-sm border-b border-emerald-400/30 p-6 mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="w-3 h-3 bg-emerald-400 rounded-full animate-pulse"></div>
+            <h1 className="text-emerald-400 text-xl font-mono tracking-wider">
+              GENESIS COMMAND CENTER
+            </h1>
+            <div className="text-emerald-300/60 text-sm font-mono">
+              STATUS: OPERATIONAL
+            </div>
+          </div>
+          <div className="flex items-center space-x-2 text-emerald-300/60 text-sm font-mono">
+            <span>SECURITY LEVEL: CLASSIFIED</span>
+            <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+          </div>
         </div>
       </div>
 
-      {/* 상단 미니멀 상태바 */}
-      <motion.div
-        className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-slate-900/60 to-transparent"
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 1 }}
-      >
-        <div className="flex items-center space-x-3">
-          <motion.div
-            className="w-2 h-2 bg-emerald-400 rounded-full"
-            animate={{ opacity: [1, 0.3, 1] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          ></motion.div>
-          <span className="text-emerald-400 text-lg font-mono tracking-widest">
-            GENESIS-LAB
-          </span>
-        </div>
-
-        <div className="flex items-center space-x-4 text-emerald-300/60 font-mono text-xs">
-          <span className="text-emerald-400">OPERATIONAL</span>
-        </div>
-      </motion.div>
-
       {/* 메인 대시보드 */}
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-6 py-12">
+      <div className="relative z-10 flex flex-col items-center justify-center flex-1 px-6 py-8">
         {/* 중앙 홀로그램 로고 */}
         <motion.div
           className="text-center mb-16"
@@ -98,9 +67,9 @@ export default function HomePage() {
               animate={{ opacity: [0.5, 1, 0.5] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
-              COMMAND
+              GENESIS
               <br />
-              HUB
+              CORE
             </motion.div>
           </div>
 
@@ -113,7 +82,7 @@ export default function HomePage() {
           >
             <motion.button
               onClick={() => navigate("/fusion")}
-              className="w-48 h-48 rounded-full border-3 border-emerald-400/60 bg-gradient-to-br from-slate-800/90 to-slate-700/90 backdrop-blur-sm hover:border-emerald-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-emerald-400/30"
+              className="w-48 h-48 rounded-xl border border-emerald-400/40 bg-slate-800/60 backdrop-blur-sm hover:border-emerald-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-emerald-400/30"
               whileHover={{ scale: 1.05, y: -10 }}
               whileTap={{ scale: 0.95 }}
             >
@@ -154,7 +123,7 @@ export default function HomePage() {
           >
             <motion.button
               onClick={() => navigate("/inventory")}
-              className="w-48 h-48 rounded-full border-3 border-cyan-400/60 bg-gradient-to-br from-slate-800/90 to-slate-700/90 backdrop-blur-sm hover:border-cyan-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-cyan-400/30"
+              className="w-48 h-48 rounded-xl border border-cyan-400/40 bg-slate-800/60 backdrop-blur-sm hover:border-cyan-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-cyan-400/30"
               whileHover={{ scale: 1.05, y: -10 }}
               whileTap={{ scale: 0.95 }}
             >
@@ -193,7 +162,7 @@ export default function HomePage() {
           >
             <motion.button
               onClick={() => navigate("/marketplace")}
-              className="w-48 h-48 rounded-full border-3 border-purple-400/60 bg-gradient-to-br from-slate-800/90 to-slate-700/90 backdrop-blur-sm hover:border-purple-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-purple-400/30"
+              className="w-48 h-48 rounded-xl border border-purple-400/40 bg-slate-800/60 backdrop-blur-sm hover:border-purple-400 transition-all duration-300 group relative overflow-hidden shadow-2xl hover:shadow-purple-400/30"
               whileHover={{ scale: 1.05, y: -10 }}
               whileTap={{ scale: 0.95 }}
             >
@@ -305,7 +274,7 @@ export default function HomePage() {
 
         {/* 하단 시스템 정보 */}
         <motion.div
-          className="mt-16 grid grid-cols-3 gap-8 w-full max-w-4xl"
+          className="mt-12 grid grid-cols-3 gap-6 w-full max-w-4xl"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 2.2, duration: 1 }}
@@ -317,10 +286,13 @@ export default function HomePage() {
           ].map((item, index) => (
             <div
               key={index}
-              className="bg-slate-800/40 backdrop-blur-sm border border-slate-600/40 rounded-lg p-4 text-center"
+              className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-4 text-center"
             >
-              <div className={`text-${item.color}-400 font-mono text-sm mb-2`}>
-                {item.label}
+              <div className="flex items-center justify-center space-x-2 mb-2">
+                <div className={`w-2 h-2 bg-${item.color}-400 rounded-full animate-pulse`}></div>
+                <div className={`text-${item.color}-400 font-mono text-sm`}>
+                  {item.label}
+                </div>
               </div>
               <div
                 className={`text-${item.color}-400 font-mono text-lg font-bold`}

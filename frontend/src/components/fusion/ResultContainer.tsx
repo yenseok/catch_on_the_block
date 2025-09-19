@@ -1,6 +1,6 @@
 import { AnimationStage } from "../../types/animal";
 import type { FusionResult } from "../../types/animal";
-import { GLBViewer } from "../../pages/GLBViewer";
+import { GLBViewer } from "../../utils/GLBViewer";
 import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";

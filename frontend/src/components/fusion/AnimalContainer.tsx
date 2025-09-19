@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { type Animal, AnimationStage } from "../../types/animal";
-import { GLBViewer } from "../../pages/GLBViewer";
+import { GLBViewer } from "../../utils/GLBViewer";
 import { useState, useEffect } from "react";
 
 interface AnimalContainerProps {

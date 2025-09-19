@@ -1,19 +1,19 @@
 import { createBrowserRouter } from "react-router-dom";
 import FusionPage from "../pages/FusionPage";
-import HomePage from "./../pages/HomePage";
 import InventoryPage from "../pages/InventoryPage";
+import HomePageDashboard from "../pages/HomePage.tsx";
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: <HomePage></HomePage>,
+    element: <HomePageDashboard />,
   },
   {
     path: "/fusion",
-    element: <FusionPage></FusionPage>,
+    element: <FusionPage />,
   },
   {
     path: "/inventory",
-    element: <InventoryPage></InventoryPage>,
+    element: <InventoryPage />,
   },
 ]);

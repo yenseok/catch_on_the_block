@@ -9,8 +9,6 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiFusionResponse {
-    private String fusedFbxBase64;  // GLB → FBX로 변경
-    private String fusionId;        // 퓨전 작업 ID
-    private Double processingTime;  // 처리 시간
+public class AiCombineResponse {
+    private String combinedGlbBase64;
 }

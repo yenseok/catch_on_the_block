@@ -9,7 +9,7 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class FusionResponse {
-    private String fusedGlbBase64; // Base64로 인코딩된 조합 결과
-    private Long fusedModelId;     // user_animals.id (저장된 경우)
+public class CombineModelsRequest {
+    private Long animalId1;
+    private Long animalId2;
 }

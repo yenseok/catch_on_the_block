@@ -49,7 +49,7 @@ public class FusionQueueService {
         }
     }
 
-    public String submitFusionJobFromUpload(String glbData1, String glbData2, Long userId) {
+    public String submitFusionJobFromUpload(String glbData1, String glbData2, String keypoints1Json, String keypoints2Json, Long userId) {
         String jobId = UUID.randomUUID().toString();
         long currentTime = System.currentTimeMillis();
 
@@ -57,6 +57,8 @@ public class FusionQueueService {
         jobRequest.setJobId(jobId);
         jobRequest.setGlbData1(glbData1);
         jobRequest.setGlbData2(glbData2);
+        jobRequest.setKeypoints1Json(keypoints1Json);
+        jobRequest.setKeypoints2Json(keypoints2Json);
         jobRequest.setRequestType("UPLOAD_BASED");
         jobRequest.setUserId(userId);
 

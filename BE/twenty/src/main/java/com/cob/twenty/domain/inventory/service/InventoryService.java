@@ -42,6 +42,7 @@ public class InventoryService {
     private final WebClient fastapiWebClient;
     private final UserAnimalRepository userAnimalRepository;
     private final AnimalImageRepository animalImageRepository;
+    private final com.cob.twenty.domain.unity.service.UnityAssetService unityAssetService;
 
     /** 파일 저장 루트 (기본: ./uploads) */
     @Value("${storage.root:./uploads}")
@@ -74,7 +75,7 @@ public class InventoryService {
         }
         String b64_1 = Base64.getEncoder().encodeToString(glb1);
         String b64_2 = Base64.getEncoder().encodeToString(glb2);
-        AiFusionRequest req = new AiFusionRequest(b64_1, b64_2);
+        AiFusionRequest req = new AiFusionRequest(b64_1, b64_2, null, null); // 원시 GLB 업로드는 키포인트 없음
 
         return fastapiWebClient.post()
                 .uri("/ai/fusion")
@@ -82,7 +83,7 @@ public class InventoryService {
                 .bodyValue(req)
                 .retrieve()
                 .bodyToMono(AiFusionResponse.class)
-                .map(aiRes -> new FusionResponse(aiRes.getFusedGlbBase64(), null));
+                .map(aiRes -> new FusionResponse(aiRes.getFusedFbxBase64(), null));
     }
 
     /** (2) 기존: user_animals.id 2개로 조합 → 파일 저장 + DB 반영 */
@@ -102,7 +103,7 @@ public class InventoryService {
                         Mono.fromCallable(() -> {
                                     String glb1 = readGlbAsBase64Strict(tuple.getT1().getAnimalImage());
                                     String glb2 = readGlbAsBase64Strict(tuple.getT2().getAnimalImage());
-                                    return new AiFusionRequest(glb1, glb2);
+                                    return new AiFusionRequest(glb1, glb2, null, null); // ID 기반은 키포인트 없음
                                 })
                                 .subscribeOn(Schedulers.boundedElastic())
                                 .flatMap(aiReq -> fastapiWebClient.post()
@@ -112,7 +113,7 @@ public class InventoryService {
                                         .retrieve()
                                         .bodyToMono(AiFusionResponse.class))
                                 .flatMap(aiRes -> Mono.fromCallable(() ->
-                                                saveFusedAssetsAndLinkToUser(tuple.getT1().getUserId(), aiRes))
+                                                saveFusedFbxAndLinkToUser(tuple.getT1().getUserId(), aiRes))
                                         .subscribeOn(Schedulers.boundedElastic()))
                 );
     }
@@ -136,32 +137,142 @@ public class InventoryService {
         return Base64.getEncoder().encodeToString(bytes);
     }
 
-    private FusionResponse saveFusedAssetsAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
-        String fusedGlbBase64 = aiResponse.getFusedGlbBase64();
-        byte[] glbBytes = Base64.getDecoder().decode(fusedGlbBase64);
+    private FusionResponse saveFusedFbxAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
+        String fusedFbxBase64 = aiResponse.getFusedFbxBase64();
+        byte[] fbxBytes = Base64.getDecoder().decode(fusedFbxBase64);
 
         Path uploadDir = Paths.get(storageRoot, "animals", String.valueOf(ownerUserId), "fusion_" + UUID.randomUUID());
         Files.createDirectories(uploadDir);
 
-        String storedFileName = "model.glb";
-        Path glbPath = uploadDir.resolve(storedFileName);
-        Files.write(glbPath, glbBytes);
+        String storedFileName = "model.fbx";
+        Path fbxPath = uploadDir.resolve(storedFileName);
+        Files.write(fbxPath, fbxBytes);
 
-        AnimalImage glbRow = AnimalImage.builder()
+        AnimalImage fbxRow = AnimalImage.builder()
                 .storedFileName(storedFileName)
-                .filePath(glbPath.toString())
-                .contentType(CONTENT_TYPE_GLB)
-                .fileSize(glbBytes.length)
+                .filePath(fbxPath.toString())
+                .contentType("model/fbx")  // FBX MIME 타입
+                .fileSize(fbxBytes.length)
                 .build();
-        AnimalImage savedGlb = animalImageRepository.save(glbRow);
+        AnimalImage savedFbx = animalImageRepository.save(fbxRow);
 
         UserAnimal newUA = UserAnimal.builder()
                 .userId(ownerUserId)
-                .animalImage(savedGlb)
+                .animalImage(savedFbx)
                 .isNft(false)
                 .build();
         UserAnimal savedUA = userAnimalRepository.save(newUA);
 
-        return new FusionResponse(fusedGlbBase64, savedUA.getId());
+        // 퓨전 결과로는 FBX Base64 반환 (Unity Asset 변환 전 단계)
+        return new FusionResponse(fusedFbxBase64, savedUA.getId());
     }
+
+    /** GLB 파일 업로드 및 저장 (파일 ID 반환) */
+    @Transactional
+    public String saveUploadedGlbFile(org.springframework.web.multipart.MultipartFile file, Long userId) throws IOException {
+        // 파일 검증
+        if (file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "파일이 비어있습니다.");
+        }
+
+        if (!file.getOriginalFilename().toLowerCase().endsWith(".glb")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "GLB 파일만 업로드 가능합니다.");
+        }
+
+        // 사용자별 디렉토리 생성
+        String fileId = UUID.randomUUID().toString();
+        Path uploadDir = Paths.get(storageRoot, "uploads", String.valueOf(userId));
+        Files.createDirectories(uploadDir);
+
+        // 파일 저장
+        String storedFileName = fileId + "_" + file.getOriginalFilename();
+        Path filePath = uploadDir.resolve(storedFileName);
+        file.transferTo(filePath.toFile());
+
+        // DB에 메타데이터 저장
+        AnimalImage animalImage = AnimalImage.builder()
+                .storedFileName(storedFileName)
+                .filePath(filePath.toString())
+                .contentType(CONTENT_TYPE_GLB)
+                .fileSize((int) file.getSize())
+                .build();
+        AnimalImage savedImage = animalImageRepository.save(animalImage);
+
+        UserAnimal userAnimal = UserAnimal.builder()
+                .userId(userId)
+                .animalImage(savedImage)
+                .isNft(false)
+                .build();
+        userAnimalRepository.save(userAnimal);
+
+        log.info("GLB 파일 업로드 완료: fileId={}, originalName={}, size={}",
+                fileId, file.getOriginalFilename(), file.getSize());
+
+        return fileId;
+    }
+
+    /** FBX를 Unity Asset으로 변환하여 바이트 배열 반환 */
+    @Transactional(readOnly = true)
+    public byte[] convertFbxToUnityAssetAndGetBytes(String fileId, String assetType) throws IOException, InterruptedException {
+        // fileId로 파일 찾기 (저장된 파일명에서 fileId 추출)
+        Optional<AnimalImage> animalImageOpt = animalImageRepository.findAll().stream()
+                .filter(img -> img.getStoredFileName().startsWith(fileId))
+                .findFirst();
+
+        if (animalImageOpt.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다: " + fileId);
+        }
+
+        AnimalImage animalImage = animalImageOpt.get();
+        Path fbxPath = Paths.get(animalImage.getFilePath());
+
+        if (!Files.exists(fbxPath)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "FBX 파일이 존재하지 않습니다: " + animalImage.getFilePath());
+        }
+
+        // FBX → Unity Asset 변환 (GLB→FBX 단계 제거됨)
+        try {
+            log.info("FBX → Unity Asset 변환 시작: fileId={}, fbxPath={}", fileId, fbxPath);
+
+            // FBX → Unity Asset 변환
+            com.cob.twenty.domain.unity.service.UnityAssetService.AssetType type =
+                com.cob.twenty.domain.unity.service.UnityAssetService.AssetType.valueOf(assetType.toUpperCase());
+
+            String unityAssetPath = unityAssetService.convertFbxToUnityAsset(fbxPath.toString(), type, 1L);
+
+            // Unity Asset을 바이트 배열로 반환
+            return unityAssetService.prepareAssetForDownload(unityAssetPath, type);
+
+        } catch (Exception e) {
+            log.error("Unity Asset 변환 중 오류 발생: fileId={}", fileId, e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Unity Asset 변환에 실패했습니다: " + e.getMessage());
+        }
+    }
+
+    /** 업로드된 GLB를 바로 FBX Mock으로 처리하여 Unity Asset 변환 */
+    @Transactional
+    public byte[] convertUploadedGlbToUnityAsset(org.springframework.web.multipart.MultipartFile file, String assetType, Long userId)
+            throws IOException, InterruptedException {
+
+        // GLB 파일을 임시로 FBX처럼 처리 (Mock)
+        String fileId = UUID.randomUUID().toString();
+        Path tempDir = Paths.get(storageRoot, "temp", fileId);
+        Files.createDirectories(tempDir);
+
+        // GLB를 .fbx 확장자로 저장 (Mock)
+        String fbxFileName = fileId + ".fbx";
+        Path fbxPath = tempDir.resolve(fbxFileName);
+        file.transferTo(fbxPath.toFile());
+
+        log.info("GLB을 FBX로 Mock 처리: {}", fbxPath);
+
+        // Unity Asset 변환
+        com.cob.twenty.domain.unity.service.UnityAssetService.AssetType type =
+            com.cob.twenty.domain.unity.service.UnityAssetService.AssetType.valueOf(assetType.toUpperCase());
+
+        String unityAssetPath = unityAssetService.convertFbxToUnityAsset(fbxPath.toString(), type, userId);
+        return unityAssetService.prepareAssetForDownload(unityAssetPath, type);
+    }
+
 }

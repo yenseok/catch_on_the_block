@@ -105,10 +105,10 @@ public class FusionWorkerService {
                 String glb1 = readGlbAsBase64Strict(ua1.getAnimalImage());
                 String glb2 = readGlbAsBase64Strict(ua2.getAnimalImage());
 
-                aiRequest = new AiFusionRequest(glb1, glb2);
+                aiRequest = new AiFusionRequest(glb1, glb2, null, null); // ID 기반은 키포인트 없음
             } else if ("UPLOAD_BASED".equals(job.getRequestType())) {
-                // 업로드 기반 처리
-                aiRequest = new AiFusionRequest(job.getGlbData1(), job.getGlbData2());
+                // 업로드 기반 처리 - 키포인트 포함
+                aiRequest = new AiFusionRequest(job.getGlbData1(), job.getGlbData2(), job.getKeypoints1Json(), job.getKeypoints2Json());
             } else {
                 throw new IllegalArgumentException("Unknown request type: " + job.getRequestType());
             }
@@ -136,7 +136,7 @@ public class FusionWorkerService {
             fusionQueueService.updateJobStatus(
                 jobId,
                 "COMPLETED",
-                aiResponse.getFusedGlbBase64(),
+                aiResponse.getFusedFbxBase64(),
                 resultAnimalId,
                 null
             );
@@ -176,21 +176,21 @@ public class FusionWorkerService {
 
     @Transactional
     public Long saveFusedAssetsAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
-        String fusedGlbBase64 = aiResponse.getFusedGlbBase64();
-        byte[] glbBytes = Base64.getDecoder().decode(fusedGlbBase64);
+        String fusedFbxBase64 = aiResponse.getFusedFbxBase64();
+        byte[] fbxBytes = Base64.getDecoder().decode(fusedFbxBase64);
 
         Path uploadDir = Paths.get(storageRoot, "animals", String.valueOf(ownerUserId), "fusion_" + UUID.randomUUID());
         Files.createDirectories(uploadDir);
 
         String storedFileName = "model.glb";
         Path glbPath = uploadDir.resolve(storedFileName);
-        Files.write(glbPath, glbBytes);
+        Files.write(glbPath, fbxBytes);
 
         AnimalImage glbRow = AnimalImage.builder()
                 .storedFileName(storedFileName)
                 .filePath(glbPath.toString())
                 .contentType(CONTENT_TYPE_GLB)
-                .fileSize(glbBytes.length)
+                .fileSize(fbxBytes.length)
                 .build();
         AnimalImage savedGlb = animalImageRepository.save(glbRow);
 

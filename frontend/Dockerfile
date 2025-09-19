@@ -1,7 +1,11 @@
 FROM node:20 AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+
+RUN rm -rf package-lock.json node_modules && \
+    npm cache clean --force && \
+    npm install
+
 COPY . .
 ARG VITE_APP_BASE_URL
 ENV VITE_APP_BASE_URL=$VITE_APP_BASE_URL

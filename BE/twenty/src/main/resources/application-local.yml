@@ -19,8 +19,19 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: true
 
-upload:
-  dir: ./uploads/
+storage:
+  root: ${STORAGE_ROOT:./storage}
+
+file:
+  input:
+    glb:
+      path: ${FILE_INPUT_GLB_PATH:./storage/input/glb}
+    json:
+      path: ${FILE_INPUT_JSON_PATH:./storage/input/json}
+  output:
+    path: ${FILE_OUTPUT_PATH:./storage/output}
+  temp:
+    path: ${FILE_TEMP_PATH:./storage/temp}
 
 custom:
   service:
@@ -29,3 +40,20 @@ custom:
 app:
   fastapi:
     base-url: http://localhost:8000
+
+fusion:
+  worker:
+    threads: 2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,mappings
+
+logging:
+  level:
+    org.springframework.web.reactive.result.method.annotation.RequestMappingHandlerMapping: DEBUG
+    org.springframework.web.reactive.function.server.RouterFunctions: DEBUG
+    org.web3j: DEBUG
+    com.cob.twenty: DEBUG

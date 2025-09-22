@@ -1,0 +1,42 @@
+package com.cob.twenty.domain.market.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "markets")
+@Getter
+@Setter
+@NoArgsConstructor
+@EntityListeners(AuditingEntityListener.class)
+public class Item {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(name = "name", nullable = false, length = 100)
+  private String name;
+
+  @Column(name = "explanation")
+  private String explanation;
+
+  @Column(name = "available", nullable = false)
+  private Boolean available = true;
+
+  @Column(name = "seller", nullable = false)
+  private Long seller;
+
+  @CreatedDate
+  @Column(name = "registered_at", nullable = false, updatable = false)
+  private LocalDateTime registeredAt;
+
+  @Column(name = "sales_count", nullable = false)
+  private Long salesCount = 0L;
+}

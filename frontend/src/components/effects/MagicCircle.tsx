@@ -18,7 +18,7 @@ interface MagicCircleProps {
 export const MagicCircle: React.FC<MagicCircleProps> = ({
   position = [0, 0, 0],
   scale = 1,
-  color = '#9333ea', // 보라색
+  color = '#ffffffff', // 보라색
   intensity = 1.0
 }) => {
   const circleRef = useRef<THREE.Mesh>(null);

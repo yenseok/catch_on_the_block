@@ -11,7 +11,7 @@ interface MagicCircleSceneProps {
 
 export const MagicCircleScene: React.FC<MagicCircleSceneProps> = ({
   isVisible,
-  color = '#9333ea',
+  color = '#ffffffff',
   intensity = 1.0,
   className = ''
 }) => {

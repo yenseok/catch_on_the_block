@@ -43,7 +43,7 @@ export default function Header() {
       animate={{ y: 0 }}
       transition={{ duration: 0.8, ease: "easeOut" }}
     >
-      <div className="flex items-center h-[108px]">
+      <div className="flex items-center h-[80px]">
         {/* 왼쪽 섹션 */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-r border-emerald-400/20 flex items-center justify-center cursor-pointer group"

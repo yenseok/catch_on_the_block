@@ -1,7 +1,11 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useAnimalStore } from "../../stores/animalStore";
 import { MagicCircleScene } from "../effects/MagicCircleScene";
+
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 interface FusionInventoryPanelProps {
   onSetTest: () => void;
@@ -16,7 +20,7 @@ interface UploadedFile {
 }
 
 export const FusionInventoryPanel = ({
-  onSetTest,
+  onSetTest: _onSetTest,
 }: FusionInventoryPanelProps) => {
   const { selectedAnimals, clearSelectedAnimals } = useAnimalStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,7 +89,7 @@ export const FusionInventoryPanel = ({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    setIsDragOver(false);
+    setIsDragOver(false); 
     handleFileUpload(e.dataTransfer.files);
   };
 
@@ -103,8 +107,226 @@ export const FusionInventoryPanel = ({
     return fileName.toLowerCase().endsWith('.glb') || type === 'model/gltf-binary';
   };
 
+  // === GLB 인라인 프리뷰: 업로드한 GLB 자체를 띄우고, 밑에 마법진은 상위에서 깔아줌 ===
+  const GlbSummonInlinePreview: React.FC<{ file: File }> = ({ file }) => {
+    const mountRef = useRef<HTMLDivElement>(null);
+    const url = useMemo(() => URL.createObjectURL(file), [file]);
+
+    useEffect(() => {
+      if (!mountRef.current) return;
+
+      const w = Math.max(1, Math.round(mountRef.current.clientWidth || 300));
+      const h = Math.max(1, Math.round(mountRef.current.clientHeight || 240));
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      const stableDPR = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(stableDPR);
+      renderer.setSize(w, h);
+      mountRef.current.appendChild(renderer.domElement);
+      // Allow page/panel scroll to pass through the WebGL canvas
+      renderer.domElement.style.pointerEvents = 'none';
+      renderer.domElement.style.touchAction = 'none';
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      camera.position.set(0, 1.2, 3.2);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enabled = false;
+      controls.enableDamping = false;
+      controls.enableZoom = false;
+      controls.enableRotate = false;
+      controls.enablePan = false;
+      controls.minDistance = 1.4;
+      controls.maxDistance = 5;
+      controls.target.set(0, 0.8, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.7);
+      dir.position.set(3, 5, 4);
+      scene.add(dir);
+
+      const loader = new GLTFLoader();
+      let root: THREE.Object3D | null = null;
+      let spinGroup: THREE.Group | null = null;
+
+      loader.load(
+        url,
+        (gltf) => {
+          root = gltf.scene;
+          // 머티리얼 보정
+          root.traverse((o: any) => {
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = false;
+              if (o.material && o.material.emissive) {
+                o.material.emissiveIntensity = 0.25;
+              }
+            }
+          });
+
+          // 중심/바닥 맞춤 + 스케일 자동 조정
+          const box = new THREE.Box3().setFromObject(root);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          root.position.sub(center); // 중심 원점 이동
+          const newBox = new THREE.Box3().setFromObject(root);
+          const minY = newBox.min.y;
+          root.position.y -= minY;   // 바닥 y=0에 맞춤
+
+          const xy = Math.max(size.x, size.z) || 1;
+          const target = 0.9 * 1.2;  // 카드 내 반지름 대비 여유
+          const scale = target / xy;
+          root.scale.setScalar(scale);
+
+          // Create a pivot group at world origin so rotation happens in-place
+          spinGroup = new THREE.Group();
+          spinGroup.position.set(0, 0, 0);
+          scene.add(spinGroup);
+          spinGroup.add(root);
+
+          // === Floor aura directly under the model (in-scene, not CSS) ===
+          // Create a small radial-gradient texture via canvas for additive glow
+          const makeAuraTexture = () => {
+            const c = document.createElement("canvas");
+            c.width = 256; c.height = 256;
+            const g = c.getContext("2d")!;
+            const grd = g.createRadialGradient(128, 180, 10, 128, 180, 120);
+            grd.addColorStop(0.0, "rgba(255, 255, 255, 0.95)");
+            grd.addColorStop(0.35, "rgba(255, 255, 255, 0.55)");
+            grd.addColorStop(0.7, "rgba(255, 255, 255, 0.18)");
+            grd.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+            g.fillStyle = grd;
+            g.fillRect(0, 0, 256, 256);
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 8;
+            tex.needsUpdate = true;
+            return tex;
+          };
+          const auraTex = makeAuraTexture();
+          const auraMat = new THREE.MeshBasicMaterial({
+            map: auraTex,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          });
+          // radius based on model footprint
+          const auraRadius = (Math.max(size.x, size.z) || 1) * 0.75;
+          const auraGeo = new THREE.CircleGeometry(auraRadius, 64);
+          const auraPlane = new THREE.Mesh(auraGeo, auraMat);
+          auraPlane.rotation.x = -Math.PI / 2;
+          auraPlane.position.set(0, 0.0001, 0); // virtually on the ground
+          // slightly widen in X to look like an ellipse on the floor
+          auraPlane.scale.set(1.6, 1.0, 1.3);
+          auraPlane.renderOrder = 0;
+          spinGroup.add(auraPlane);
+
+          // === Upward light column (starts at floor, expands upward) ===
+          const makeBeamTexture = () => {
+            const c = document.createElement("canvas");
+            c.width = 256; c.height = 512;
+            const g = c.getContext("2d")!;
+            // vertical gradient: bright at the bottom (floor), fade to transparent up
+            const grad = g.createLinearGradient(0, 512, 0, 0);
+            grad.addColorStop(0.00, "rgba(255, 255, 255, 0.85)");
+            grad.addColorStop(0.15, "rgba(255, 255, 255, 0.73)");
+            grad.addColorStop(0.45, "rgba(255, 255, 255, 0.22)");
+            grad.addColorStop(0.80, "rgba(255, 255, 255, 0.1)");
+            grad.addColorStop(1.00, "rgba(155,92,242,0.00)");
+            g.fillStyle = grad;
+            g.fillRect(0, 0, c.width, c.height);
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.anisotropy = 8;
+            tex.needsUpdate = true;
+            return tex;
+          };
+          const beamTex = makeBeamTexture();
+          // transparent, additive column
+          const beamMat = new THREE.MeshBasicMaterial({
+            map: beamTex,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          });
+          // Cylinder that is slightly larger than model footprint; height proportional to model height
+          const beamHeight = Math.max(2.2, size.y * 2.0);
+          const beamRadius = Math.max(0.55, Math.max(size.x, size.z) * 0.55);
+          const beamGeo = new THREE.CylinderGeometry(beamRadius, beamRadius * 1.25, beamHeight, 32, 1, true);
+          const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+          // Start at floor (y=0), so place center at half height
+          beamMesh.position.set(0, beamHeight * 0.5, 0);
+          beamMesh.renderOrder = 1;
+          // Soften top edge
+          beamMesh.rotation.y = Math.PI * 0.0;
+          spinGroup.add(beamMesh);
+
+          // Ensure the model renders in front of the beam (but still receives the glow visually):
+
+          if (root) root.renderOrder = 3;
+          if (spinGroup) spinGroup.renderOrder = 3;
+
+          // camera target: horizontally center the object and aura
+          controls.target.set(0, Math.max(0.6, size.y * 0.55), 0);
+          controls.update();
+        },
+        undefined,
+        (err) => console.error("GLB load error:", err)
+      );
+
+      // 부유/자동회전
+      let raf = 0;
+      const clock = new THREE.Clock();
+      const animate = () => {
+        const t = clock.getElapsedTime();
+        if (spinGroup) spinGroup.rotation.y = t * 0.4; // rotate around group pivot at origin
+        if (root) {
+          root.position.y = Math.sin(t * 1.4) * 0.01 + 0.30; // 미세 부유 (raised)
+        }
+        // controls.update(); // controls disabled
+        renderer.render(scene, camera);
+        raf = requestAnimationFrame(animate);
+      };
+      animate();
+
+      // ResizeObserver to avoid jitter on scroll/overflow showing/hiding
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const cw = Math.max(1, Math.round(entry.contentRect.width));
+          const ch = Math.max(1, Math.round(entry.contentRect.height));
+          renderer.setSize(cw, ch, false);
+          camera.aspect = cw / ch;
+          camera.updateProjectionMatrix();
+        }
+      });
+      ro.observe(mountRef.current);
+
+      const el = mountRef.current;
+      return () => {
+        cancelAnimationFrame(raf);
+        if (el?.contains(renderer.domElement)) el.removeChild(renderer.domElement);
+        ro.disconnect();
+        renderer.dispose();
+        if (root) scene.remove(root);
+        if (spinGroup) scene.remove(spinGroup);
+        URL.revokeObjectURL(url);
+      };
+    }, [url]);
+
+    return <div ref={mountRef} className="absolute inset-0" />;
+  };
+
   return (
-    <div className="h-full rounded-xl border border-emerald-400/40 bg-slate-800/60 backdrop-blur-sm p-4 shadow-lg shadow-emerald-400/10">
+    <>
+      <style>{`
+        /* Hide scrollbar cross-browser for elements with .hide-scrollbar */
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+      `}</style>
+      <div className="hide-scrollbar flex flex-col h-full max-h-screen overflow-y-auto rounded-xl border border-emerald-400/40 bg-slate-800/60 backdrop-blur-sm p-4 shadow-lg shadow-emerald-400/10">
       {/* 상단 패널 헤더 */}
       <div className="bg-slate-900/80 border border-emerald-400/30 rounded-lg p-3 mb-4">
         <div className="flex items-center justify-between mb-3">
@@ -146,12 +368,15 @@ export const FusionInventoryPanel = ({
         />
       </div>
 
+      {/* === Scrollable content area (lists) === */}
+      <div className="flex-1 min-h-0 space-y-4 pb-72 md:pb-80">
+
    
 
       {/* 업로드된 파일 목록 */}
       {uploadedFiles.length > 0 && (
         <div
-          className="mb-4"
+          className={isDragOver ? "rounded-lg ring-2 ring-emerald-400/60 bg-emerald-400/5" : ""}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
@@ -162,110 +387,89 @@ export const FusionInventoryPanel = ({
           <div className="space-y-4">
             {uploadedFiles.map((file, index) => (
               <motion.div
-                key={index}
+                key={`${file.name}-${file.size}-${index}`}
                 className="relative"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
               >
-                {/* Three.js 3D 마법진 */}
-                <MagicCircleScene
-                  isVisible={true}
-                  color="#9333ea"
-                  intensity={0.8}
-                  className="rounded-lg overflow-hidden"
-                />
+                {/* 프리뷰: 카드 크롬 제거, 투명 배경으로 바로 객체 + 오라 */}
+                <div className="relative">
+                  {/* 오라/마법진 오버레이: 이미지에만 사용 (GLB는 내부 씬에서 생성) */}
+                  {file.preview && (
+                    <div className="absolute inset-x-0 bottom-0 md:bottom-[12%] h-2/3 pointer-events-none z-0">
+                      <MagicCircleScene
+                        isVisible={true}
+                        color="#ffffff"
+                        intensity={1.7}
+                        className="absolute inset-0"
+                      />
+                      <div
+                        className="absolute left-1/2 bottom-6 md:bottom-8 w-[72%] max-w-[560px] h-[46%] -translate-x-1/2 pointer-events-none select-none"
+                        style={{
+                          background:
+                            "radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.55) 35%, rgba(255, 255, 255, 0.22) 65%, rgba(255, 255, 255, 0) 85%)",
+                          filter: "blur(6px)",
+                          opacity: 0.9,
+                          transform: "translateX(-50%) scaleY(0.42)",
+                          transformOrigin: "50% 100%",
+                          zIndex: 0,
+                          mixBlendMode: "screen",
+                        }}
+                      />
+                    </div>
+                  )}
 
-                {/* 파일 컨테이너 */}
-                <motion.div
-                  className="relative z-10 flex items-center gap-3 p-4 rounded-lg border border-emerald-400/30 bg-slate-900/80 backdrop-blur-sm"
-                  animate={{
-                    boxShadow: [
-                      '0 0 20px rgba(147, 51, 234, 0.3)',
-                      '0 0 30px rgba(147, 51, 234, 0.5)',
-                      '0 0 20px rgba(147, 51, 234, 0.3)'
-                    ]
-                  }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                >
-                  {/* 파일 미리보기 */}
-                  <div className="w-16 h-16 rounded border border-emerald-400/40 bg-slate-800/60 flex items-center justify-center overflow-hidden">
+                  {/* 업로드한 객체 자체가 직접 떠 있음 */}
+                  <div className="relative h-72 z-10 grid place-items-center">
                     {file.preview ? (
-                      // 이미지 미리보기
                       <motion.img
                         src={file.preview}
                         alt={file.name}
-                        className="w-full h-full object-cover rounded"
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ type: "spring", duration: 0.8 }}
+                        className="max-h-[80%] max-w-[90%] object-contain drop-shadow-[0_22px_34px_rgba(255,255,255,0.55)]"
+                        initial={{ y: 18, opacity: 0, scale: 0.98 }}
+                        animate={{ y: [0, -12, 0], opacity: 1, scale: 1 }}
+                        transition={{
+                          y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" },
+                          opacity: { duration: 0.6 }
+                        }}
                       />
                     ) : isGLBFile(file.name, file.type) ? (
-                      // GLB 파일 회전 아이콘
-                      <motion.div
-                        className="text-cyan-400 text-2xl"
-                        animate={{ rotateY: 360 }}
-                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-                      >
-                        🧊
-                      </motion.div>
-                    ) : (
-                      <div className="text-emerald-400 text-xl">
-                        {getFileIcon(file.name, file.type)}
+                      <div className="relative w-full h-full">
+                        <GlbSummonInlinePreview file={file.file} />
                       </div>
+                    ) : (
+                      <div className="text-emerald-400 text-2xl">{getFileIcon(file.name, file.type)}</div>
                     )}
                   </div>
+                </div>
 
-                  {/* 파일 정보 */}
-                  <div className="flex-1">
-                    <div className="text-emerald-400 font-mono text-sm truncate">
-                      {file.name}
-                    </div>
-                    <div className="text-emerald-300/60 text-xs font-mono">
+                {/* 정보 패널: 내용 많으면 스크롤 */}
+                <div className="mt-2 border-t border-emerald-400/20">
+                  <div className="max-h-24 overflow-y-auto pr-1 space-y-1">
+                    <div className="text-emerald-400 font-mono text-sm break-all">{file.name}</div>
+                    <div className="text-emerald-300/70 text-xs font-mono">
                       {file.size} • {isGLBFile(file.name, file.type) ? '3D Model' : file.type || 'Unknown'}
                     </div>
                     <motion.div
-                      className="text-purple-400/80 text-xs font-mono mt-1"
+                      className="text-purple-400/80 text-[11px] font-mono"
                       animate={{ opacity: [0.5, 1, 0.5] }}
                       transition={{ duration: 2, repeat: Infinity }}
                     >
                       ⚡ SUMMONED ⚡
                     </motion.div>
                   </div>
-
-                  {/* 삭제 버튼 */}
-                  <motion.button
-                    onClick={() => removeFile(index)}
-                    className="text-red-400/60 hover:text-red-400 text-sm transition-colors p-1"
-                    whileHover={{ scale: 1.2 }}
-                    whileTap={{ scale: 0.9 }}
-                  >
-                    ✕
-                  </motion.button>
-                </motion.div>
-
-                {/* 오라 파티클 효과 */}
-                <div className="absolute inset-0 pointer-events-none">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <motion.div
-                      key={i}
-                      className="absolute w-1 h-1 bg-purple-400/40 rounded-full"
-                      style={{
-                        left: `${Math.random() * 100}%`,
-                        top: `${Math.random() * 100}%`,
-                      }}
-                      animate={{
-                        y: [-20, -40, -20],
-                        opacity: [0, 1, 0],
-                        scale: [0, 1, 0],
-                      }}
-                      transition={{
-                        duration: 3 + Math.random() * 2,
-                        repeat: Infinity,
-                        delay: Math.random() * 2,
-                      }}
-                    />
-                  ))}
+                  <div className="flex justify-end">
+                    <motion.button
+                      onClick={() => removeFile(index)}
+                      className="text-red-400/70 hover:text-red-300 text-sm transition-colors p-1"
+                      whileHover={{ scale: 1.12 }}
+                      whileTap={{ scale: 0.92 }}
+                      aria-label="remove file"
+                    >
+                      ✕
+                    </motion.button>
+                  </div>
                 </div>
               </motion.div>
             ))}
@@ -330,6 +534,12 @@ export const FusionInventoryPanel = ({
           Load 2 files or specimens to enable fusion protocol
         </div>
       </div>
+
+      {/* spacer to avoid bottom overlay covering last item */}
+      <div aria-hidden className="h-72 md:h-80" />
+      {/* end scroll container */}
+      </div>
     </div>
+    </>
   );
 };

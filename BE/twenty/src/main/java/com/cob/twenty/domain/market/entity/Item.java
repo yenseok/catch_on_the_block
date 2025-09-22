@@ -1,6 +1,8 @@
 package com.cob.twenty.domain.market.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -14,6 +16,8 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 @EntityListeners(AuditingEntityListener.class)
 public class Item {
 
@@ -28,6 +32,7 @@ public class Item {
   private String explanation;
 
   @Column(name = "available", nullable = false)
+  @Builder.Default
   private Boolean available = true;
 
   @Column(name = "seller", nullable = false)
@@ -38,5 +43,6 @@ public class Item {
   private LocalDateTime registeredAt;
 
   @Column(name = "sales_count", nullable = false)
+  @Builder.Default
   private Long salesCount = 0L;
 }

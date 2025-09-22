@@ -1,18 +1,129 @@
 package com.cob.twenty.domain.market.controller;
 
+import com.cob.twenty.common.response.ApiResponse;
+import com.cob.twenty.domain.market.dto.ItemRegisterRequest;
+import com.cob.twenty.domain.market.dto.ItemResponse;
+import com.cob.twenty.domain.market.entity.Item;
 import com.cob.twenty.domain.market.service.ItemService;
-import com.cob.twenty.domain.market.service.ItemServiceImpl;
+import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Controller;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
+@RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/market/items")
 public class ItemController {
 
   private final ItemService itemService;
+
+  @PostMapping
+  public ResponseEntity<ApiResponse<ItemResponse>> registerItem(
+      @Valid @RequestBody ItemRegisterRequest request) {
+    try {
+      // DTO를 Entity로 변환
+      Item item = request.toEntity();
+
+      // 상품 등록
+      Item registeredItem = itemService.registerItem(item);
+
+      // Entity를 Response Dto로 변환
+      ItemResponse response = ItemResponse.toDto(registeredItem);
+
+      return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 등록되었습니다,", response));
+
+    } catch (Exception e) {
+      return ResponseEntity.badRequest().body(ApiResponse.error("상품 등록에 실패했습니다:" + e.getMessage()));
+
+    }
+  }
+
+  @GetMapping
+  public ResponseEntity<ApiResponse<List<ItemResponse>>> getAllItems(
+      @RequestParam(value = "sortBy", defaultValue = "latest") String sortBy) {
+    try {
+      // 최신순 조회 시 "latest"값 사용
+      if ("latest".equals(sortBy)) {
+        List<Item> items = itemService.getAllItems(sortBy);
+
+        List<ItemResponse> responses = items.stream()
+            .map(ItemResponse::toDto)
+            .toList();
+
+        return ResponseEntity.ok(ApiResponse.success("최신순으로 상품 목록을 조회했습니다.", responses));
+      } else if ("sales".equals(sortBy)) {
+        List<Item> items = itemService.getAllItems(sortBy);
+
+        List<ItemResponse> responses = items.stream()
+            .map(ItemResponse::toDto)
+            .toList();
+
+        return ResponseEntity.ok(ApiResponse.success("최신순으로 상품 목록을 조회했습니다.", responses));
+      }
+
+      return ResponseEntity.badRequest()
+          .body(ApiResponse.error("지원하지 않는 정렬 옵션입니다."));
+
+
+    } catch (Exception e) {
+      return ResponseEntity.internalServerError()
+          .body(ApiResponse.error("상품 목록 조회 중 오류가 발생했습니다:" + e.getMessage()));
+
+    }
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<ApiResponse<ItemResponse>> getItemById(@PathVariable Long id
+  ) {
+    try {
+      Item item = itemService.getItemById(id);
+
+      ItemResponse response = ItemResponse.toDto(item);
+
+      return ResponseEntity.ok(ApiResponse.success("상품 정보를 성공적으로 조회했습니다.", response));
+
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest()
+          .body(ApiResponse.error("존재하지 않는 상품입니다."));
+
+    } catch (Exception e) {
+      return ResponseEntity.internalServerError()
+          .body(ApiResponse.error("상품 상세 조회 중 오류가 발생했습니다."));
+
+    }
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<ApiResponse<String>> deleteItem(@PathVariable Long id,
+      @RequestParam Long sellerId) {
+    try {
+      boolean isDeleted = itemService.deleteItem(id, sellerId);
+
+      if (isDeleted) {
+        return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 삭제되었습니다.", null));
+      } else {
+        return ResponseEntity.badRequest().body(ApiResponse.error("상품 삭제에 실패했습니다."));
+
+      }
+
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest()
+          .body(ApiResponse.error("존재하지 않는 상품입니다."));
+
+    } catch (Exception e) {
+      return ResponseEntity.internalServerError()
+          .body(ApiResponse.error("상품 삭제 중 오류가 발생했습니다."));
+
+    }
+  }
 
 
 }

@@ -12,11 +12,11 @@ import java.util.Optional;
 
 @Repository
 public interface ItemRepository extends JpaRepository<Item, Long> {
-  // 판매 가능 상품 전체 조회 - 최신 등록순
-  List<Item> findByAvailableTrueOrderByRegisteredAtDesc();
+  // 최신순 전체 조회
+  List<Item> findAllByAvailableTrueOrderByRegisteredAtDesc();
 
-  // 판매 가능 상품 전체 조회 - 판매량순
-  List<Item> findByAvailableTrueOrderBySalesCountDesc();
+  // 판매량순 전체 조회
+  List<Item> findAllByAvailableTrueOrderBySalesCountDesc();
 
   // 상품 상세 조회
   Optional<Item> findByIdAndAvailableTrue(Long id);

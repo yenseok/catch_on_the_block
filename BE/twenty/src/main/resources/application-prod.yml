@@ -19,10 +19,6 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: false
 
-  web3j:
-    client-address: ${SPRING_WEB3J_CLIENT_ADDRESS:http://l02bch1.p.ssafy.io:8545}
-    admin-client: ${SPRING_WEB3J_ADMIN_CLIENT:true}
-
 upload:
   dir: /app/uploads/
 
@@ -30,19 +26,6 @@ custom:
   service:
     url: "https://j13a208t.p.ssafy.io"
 
-eth:
-  encrypted:
-    password: ${ETH_ENCRYPTED_PASSWORD:Pn0OlSN0SdhjNK5X2EhUPQ==}
-  erc20:
-    contract: ${ETH_ERC20_CONTRACT:0xcDcedAcea55DB472060042C644096DF65B9d9849}
-  purchase:
-    record:
-      contract: ${ETH_PURCHASE_RECORD_CONTRACT:0x0c2BC3cAB0036D1E51734B4D6e6cb8BCB046A2C7}
-  admin:
-    address: ${ETH_ADMIN_ADDRESS:718ca8088ae9c120551defcbbecfedc3b9761a1f}
-    wallet:
-      filename: ${ETH_ADMIN_WALLET_FILENAME:admin.wallet}
-      path: ${ETH_ADMIN_WALLET_PATH:/app/wallet/}
 
 storage:
   root: ${STORAGE_ROOT:/app/storage}

@@ -45,10 +45,6 @@ dependencies {
 
 	// read .env file
     implementation 'io.github.cdimascio:dotenv-java:3.0.0'
-
-	implementation 'org.web3j:core:4.10.3'
-	implementation 'org.web3j:crypto:4.10.3'
-	implementation 'org.web3j:abi:4.10.3'
 }
 
 tasks.named('test') {

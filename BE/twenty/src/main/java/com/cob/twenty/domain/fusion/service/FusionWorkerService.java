@@ -176,23 +176,40 @@ public class FusionWorkerService {
 
     @Transactional
     public Long saveFusedAssetsAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
+        String fusedGlbBase64 = aiResponse.getFusedGlbBase64();
         String fusedFbxBase64 = aiResponse.getFusedFbxBase64();
+
+        byte[] glbBytes = Base64.getDecoder().decode(fusedGlbBase64);
         byte[] fbxBytes = Base64.getDecoder().decode(fusedFbxBase64);
 
         Path uploadDir = Paths.get(storageRoot, "animals", String.valueOf(ownerUserId), "fusion_" + UUID.randomUUID());
         Files.createDirectories(uploadDir);
 
-        String storedFileName = "model.glb";
-        Path glbPath = uploadDir.resolve(storedFileName);
-        Files.write(glbPath, fbxBytes);
+        // GLB 파일 저장
+        String glbFileName = "model.glb";
+        Path glbPath = uploadDir.resolve(glbFileName);
+        Files.write(glbPath, glbBytes);
 
         AnimalImage glbRow = AnimalImage.builder()
-                .storedFileName(storedFileName)
+                .storedFileName(glbFileName)
                 .filePath(glbPath.toString())
                 .contentType(CONTENT_TYPE_GLB)
-                .fileSize(fbxBytes.length)
+                .fileSize(glbBytes.length)
                 .build();
         AnimalImage savedGlb = animalImageRepository.save(glbRow);
+
+        // FBX 파일 저장
+        String fbxFileName = "model.fbx";
+        Path fbxPath = uploadDir.resolve(fbxFileName);
+        Files.write(fbxPath, fbxBytes);
+
+        AnimalImage fbxRow = AnimalImage.builder()
+                .storedFileName(fbxFileName)
+                .filePath(fbxPath.toString())
+                .contentType("application/octet-stream")
+                .fileSize(fbxBytes.length)
+                .build();
+        AnimalImage savedFbx = animalImageRepository.save(fbxRow);
 
         UserAnimal newUA = UserAnimal.builder()
                 .userId(ownerUserId)

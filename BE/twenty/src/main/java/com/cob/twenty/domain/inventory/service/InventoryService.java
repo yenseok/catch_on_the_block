@@ -113,7 +113,7 @@ public class InventoryService {
                                         .retrieve()
                                         .bodyToMono(AiFusionResponse.class))
                                 .flatMap(aiRes -> Mono.fromCallable(() ->
-                                                saveFusedFbxAndLinkToUser(tuple.getT1().getUserId(), aiRes))
+                                                saveFusedAssetsAndLinkToUser(tuple.getT1().getUserId(), aiRes))
                                         .subscribeOn(Schedulers.boundedElastic()))
                 );
     }
@@ -137,28 +137,45 @@ public class InventoryService {
         return Base64.getEncoder().encodeToString(bytes);
     }
 
-    private FusionResponse saveFusedFbxAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
+    private FusionResponse saveFusedAssetsAndLinkToUser(Long ownerUserId, AiFusionResponse aiResponse) throws IOException {
+        String fusedGlbBase64 = aiResponse.getFusedGlbBase64();
         String fusedFbxBase64 = aiResponse.getFusedFbxBase64();
+
+        byte[] glbBytes = Base64.getDecoder().decode(fusedGlbBase64);
         byte[] fbxBytes = Base64.getDecoder().decode(fusedFbxBase64);
 
         Path uploadDir = Paths.get(storageRoot, "animals", String.valueOf(ownerUserId), "fusion_" + UUID.randomUUID());
         Files.createDirectories(uploadDir);
 
-        String storedFileName = "model.fbx";
-        Path fbxPath = uploadDir.resolve(storedFileName);
+        // GLB 파일 저장
+        String glbFileName = "model.glb";
+        Path glbPath = uploadDir.resolve(glbFileName);
+        Files.write(glbPath, glbBytes);
+
+        AnimalImage glbRow = AnimalImage.builder()
+                .storedFileName(glbFileName)
+                .filePath(glbPath.toString())
+                .contentType("model/gltf-binary")
+                .fileSize(glbBytes.length)
+                .build();
+        AnimalImage savedGlb = animalImageRepository.save(glbRow);
+
+        // FBX 파일 저장
+        String fbxFileName = "model.fbx";
+        Path fbxPath = uploadDir.resolve(fbxFileName);
         Files.write(fbxPath, fbxBytes);
 
         AnimalImage fbxRow = AnimalImage.builder()
-                .storedFileName(storedFileName)
+                .storedFileName(fbxFileName)
                 .filePath(fbxPath.toString())
-                .contentType("model/fbx")  // FBX MIME 타입
+                .contentType("application/octet-stream")
                 .fileSize(fbxBytes.length)
                 .build();
         AnimalImage savedFbx = animalImageRepository.save(fbxRow);
 
         UserAnimal newUA = UserAnimal.builder()
                 .userId(ownerUserId)
-                .animalImage(savedFbx)
+                .animalImage(savedGlb)  // 기본적으로 GLB 파일 참조
                 .isNft(false)
                 .build();
         UserAnimal savedUA = userAnimalRepository.save(newUA);

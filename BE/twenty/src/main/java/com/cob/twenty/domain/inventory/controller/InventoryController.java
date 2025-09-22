@@ -38,11 +38,6 @@ public class InventoryController {
         }
     }
 
-    /** 테스트 엔드포인트 */
-    @GetMapping("/test")
-    public String test() {
-        return "InventoryController is working!";
-    }
 
     /** ID 기반 조합 (비동기) */
     @PostMapping("/fusion")

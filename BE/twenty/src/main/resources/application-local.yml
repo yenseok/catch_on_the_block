@@ -9,11 +9,6 @@ spring:
     password: ${MYSQL_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  data:
-    redis:
-      host: localhost
-      port: ${REDIS_HOST_PORT:6379}
-
   jpa:
     hibernate:
       ddl-auto: create
@@ -24,8 +19,37 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: true
 
-upload:
-  dir: ./uploads/
+  web3j:
+    client-address: ${SPRING_WEB3J_CLIENT_ADDRESS:http://172.30.1.22:8545}
+    admin-client: ${SPRING_WEB3J_ADMIN_CLIENT:true}
+
+eth:
+  encrypted:
+    password: ${ETH_ENCRYPTED_PASSWORD:Pn0OlSN0SdhjNK5X2EhUPQ==}
+  erc20:
+    contract: ${ETH_ERC20_CONTRACT:0xcDcedAcea55DB472060042C644096DF65B9d9849}
+  purchase:
+    record:
+      contract: ${ETH_PURCHASE_RECORD_CONTRACT:0x0c2BC3cAB0036D1E51734B4D6e6cb8BCB046A2C7}
+  admin:
+    address: ${ETH_ADMIN_ADDRESS:718ca8088ae9c120551defcbbecfedc3b9761a1f}
+    wallet:
+      filename: ${ETH_ADMIN_WALLET_FILENAME:admin.wallet}
+      path: ${ETH_ADMIN_WALLET_PATH:./wallet/}
+
+storage:
+  root: ${STORAGE_ROOT:./storage}
+
+file:
+  input:
+    glb:
+      path: ${FILE_INPUT_GLB_PATH:./storage/input/glb}
+    json:
+      path: ${FILE_INPUT_JSON_PATH:./storage/input/json}
+  output:
+    path: ${FILE_OUTPUT_PATH:./storage/output}
+  temp:
+    path: ${FILE_TEMP_PATH:./storage/temp}
 
 custom:
   service:
@@ -34,3 +58,20 @@ custom:
 app:
   fastapi:
     base-url: http://localhost:8000
+
+fusion:
+  worker:
+    threads: 2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,mappings
+
+logging:
+  level:
+    org.springframework.web.reactive.result.method.annotation.RequestMappingHandlerMapping: DEBUG
+    org.springframework.web.reactive.function.server.RouterFunctions: DEBUG
+    org.web3j: DEBUG
+    com.cob.twenty: DEBUG

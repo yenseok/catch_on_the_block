@@ -45,6 +45,15 @@ dependencies {
 
 	// read .env file
     implementation 'io.github.cdimascio:dotenv-java:3.0.0'
+
+	// Web3J 의존성
+	implementation 'org.web3j:core:4.10.3'
+	implementation 'org.web3j:crypto:4.10.3'
+	implementation 'org.web3j:contracts:4.10.3'
+
+	// JSON 처리 (이미 있을 수도 있음)
+	implementation 'com.fasterxml.jackson.core:jackson-core'
+	implementation 'com.fasterxml.jackson.core:jackson-databind'
 }
 
 tasks.named('test') {

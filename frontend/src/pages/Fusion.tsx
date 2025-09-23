@@ -10,6 +10,7 @@ import {
   FusionInventoryPanel,
   FusionProgressBar,
 } from "../components/fusion";
+import Header from "../components/common/Header";
 
 export default function FusionPage() {
   const navigate = useNavigate();
@@ -71,6 +72,10 @@ export default function FusionPage() {
 
   return (
     <div className="h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-emerald-900 relative overflow-hidden flex flex-col">
+      {/* 공통 헤더 */}
+      <Header onGoHome={() => navigate("/")} />
+      {/* Header spacer: match Header height so page starts below it */}
+      <div aria-hidden className="h-[80px] flex-shrink-0" />
       {/* 실험실 배경 효과 */}
       <div className="absolute inset-0 opacity-20">
         {/* 격자 패턴 */}

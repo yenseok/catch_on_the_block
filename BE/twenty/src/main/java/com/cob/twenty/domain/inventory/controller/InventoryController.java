@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Base64;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -60,32 +61,29 @@ public class InventoryController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 
-    /** GLB 업로드 기반 간소화 조합 (비동기) - 키포인트 포함 */
+    /** 2D 이미지 업로드 기반 조합 (비동기) */
     @PostMapping(value = "/fusion/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AsyncFusionResponse> fuseFromUpload(
-            @RequestPart("glb1") MultipartFile glb1,
-            @RequestPart("glb2") MultipartFile glb2,
-            @RequestPart("keypoints1") String keypoints1Json,
-            @RequestPart("keypoints2") String keypoints2Json
+            @RequestPart("image1") MultipartFile image1,
+            @RequestPart("image2") MultipartFile image2
     ) {
         try {
             // TODO: 실제로는 인증된 사용자 ID를 사용해야 함
             Long userId = 1L;
 
-            String glbData1 = Base64.getEncoder().encodeToString(glb1.getBytes());
-            String glbData2 = Base64.getEncoder().encodeToString(glb2.getBytes());
+            // 2D 이미지를 Base64로 인코딩
+            String imageData1 = Base64.getEncoder().encodeToString(image1.getBytes());
+            String imageData2 = Base64.getEncoder().encodeToString(image2.getBytes());
 
-            String jobId = fusionQueueService.submitFusionJobFromUpload(
-                glbData1,
-                glbData2,
-                keypoints1Json,
-                keypoints2Json,
+            String jobId = fusionQueueService.submitFusionJobFromImages(
+                imageData1,
+                imageData2,
                 userId
             );
 
             AsyncFusionResponse response = new AsyncFusionResponse(
                 jobId,
-                "Upload-based fusion job submitted successfully",
+                "Image-based fusion job submitted successfully",
                 "/api/inventory/fusion/status/" + jobId
             );
 
@@ -105,6 +103,27 @@ public class InventoryController {
         return ResponseEntity.ok(status);
     }
 
+    /** 수정된 키포인트로 2단계 합성 시작 */
+    @PostMapping("/fusion/keypoints/{jobId}")
+    public ResponseEntity<String> submitKeypointFusion(
+            @PathVariable String jobId,
+            @RequestBody Map<String, String> keypointData
+    ) {
+        try {
+            String keypoints1Json = keypointData.get("keypoints1Json");
+            String keypoints2Json = keypointData.get("keypoints2Json");
+
+            if (keypoints1Json == null || keypoints2Json == null) {
+                return ResponseEntity.badRequest().body("keypoints1Json and keypoints2Json are required");
+            }
+
+            fusionQueueService.processKeypointFusion(jobId, keypoints1Json, keypoints2Json);
+            return ResponseEntity.ok("Keypoint fusion started successfully");
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("Failed to start keypoint fusion: " + e.getMessage());
+        }
+    }
+
     /** GLB 단순 업로드 (ID 발급) */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<String> uploadGlb(@RequestPart("file") MultipartFile file) {
@@ -122,66 +141,26 @@ public class InventoryController {
         }
     }
 
-    /** GLB를 Unity Asset으로 변환하여 다운로드 */
-    @GetMapping("/download/unity/{fileId}")
-    public ResponseEntity<byte[]> downloadUnityAsset(
-            @PathVariable String fileId,
-            @RequestParam(defaultValue = "unitypackage") String type) {
+    /** FBX 파일 다운로드 */
+    @GetMapping("/fusion/download/{jobId}")
+    public ResponseEntity<byte[]> downloadFusedFbx(@PathVariable String jobId) {
         try {
-            byte[] unityAssetData = inventoryService.convertFbxToUnityAssetAndGetBytes(fileId, type);
+            FusionJobStatus status = fusionQueueService.getJobStatus(jobId);
 
-            String filename = getAssetFileName(type);
-            String contentType = getAssetContentType(type);
+            if (status == null) {
+                return ResponseEntity.notFound().build();
+            }
+
+            if (!"COMPLETED".equals(status.getStatus()) || status.getResult() == null) {
+                return ResponseEntity.badRequest().build();
+            }
+
+            byte[] fbxData = Base64.getDecoder().decode(status.getResult());
 
             return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(contentType))
-                    .header("Content-Disposition", "attachment; filename=" + filename)
-                    .body(unityAssetData);
-        } catch (Exception e) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    private String getAssetFileName(String type) {
-        switch (type.toLowerCase()) {
-            case "unitypackage":
-                return "converted.unitypackage";
-            case "upm":
-                return "upm-package.zip";
-            case "bundle":
-                return "converted.assetbundle";
-            default:
-                return "converted.unitypackage";
-        }
-    }
-
-    private String getAssetContentType(String type) {
-        switch (type.toLowerCase()) {
-            case "upm":
-                return "application/zip";
-            default:
-                return "application/octet-stream";
-        }
-    }
-
-    /** GLB 업로드 후 바로 Unity Asset으로 변환하여 다운로드 */
-    @PostMapping(value = "/convert", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<byte[]> convertGlbToUnityAsset(
-            @RequestPart("file") MultipartFile file,
-            @RequestParam(defaultValue = "unitypackage") String type) {
-        try {
-            // TODO: 실제로는 인증된 사용자 ID를 사용해야 함
-            Long userId = 1L;
-
-            byte[] unityAssetData = inventoryService.convertUploadedGlbToUnityAsset(file, type, userId);
-
-            String filename = getAssetFileName(type);
-            String contentType = getAssetContentType(type);
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(contentType))
-                    .header("Content-Disposition", "attachment; filename=" + filename)
-                    .body(unityAssetData);
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header("Content-Disposition", "attachment; filename=fused_model.fbx")
+                    .body(fbxData);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }

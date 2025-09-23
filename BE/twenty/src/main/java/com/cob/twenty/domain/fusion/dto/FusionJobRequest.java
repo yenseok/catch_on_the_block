@@ -13,10 +13,12 @@ public class FusionJobRequest {
     private String jobId;
     private Long animalId1;
     private Long animalId2;
-    private String requestType; // "ID_BASED" or "UPLOAD_BASED"
-    private String glbData1; // Base64 encoded GLB data (for upload-based)
-    private String glbData2; // Base64 encoded GLB data (for upload-based)
-    private String keypoints1Json; // GLB1의 키포인트 JSON (for upload-based)
-    private String keypoints2Json; // GLB2의 키포인트 JSON (for upload-based)
+    private String requestType; // "ID_BASED", "IMAGE_BASED", "KEYPOINT_FUSION"
+    private String imageData1; // Base64 encoded 2D image data (for image-based)
+    private String imageData2; // Base64 encoded 2D image data (for image-based)
+    private String glbData1; // Base64 encoded GLB data (for legacy upload-based)
+    private String glbData2; // Base64 encoded GLB data (for legacy upload-based)
+    private String keypoints1Json; // 키포인트 JSON (for keypoint fusion)
+    private String keypoints2Json; // 키포인트 JSON (for keypoint fusion)
     private Long userId;
 }

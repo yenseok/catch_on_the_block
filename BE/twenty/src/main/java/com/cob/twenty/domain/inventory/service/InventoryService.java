@@ -43,7 +43,6 @@ public class InventoryService {
     private final WebClient fastapiWebClient;
     private final UserAnimalRepository userAnimalRepository;
     private final AnimalImageRepository animalImageRepository;
-    private final com.cob.twenty.domain.unity.service.UnityAssetService unityAssetService;
 
     /** 파일 저장 루트 (기본: ./uploads) */
     @Value("${upload.dir:./uploads}")
@@ -76,7 +75,7 @@ public class InventoryService {
         }
         String b64_1 = Base64.getEncoder().encodeToString(glb1);
         String b64_2 = Base64.getEncoder().encodeToString(glb2);
-        AiFusionRequest req = new AiFusionRequest(b64_1, b64_2, null, null); // 원시 GLB 업로드는 키포인트 없음
+        AiFusionRequest req = new AiFusionRequest(b64_1, b64_2); // 원시 GLB 업로드는 키포인트 없음
 
         return fastapiWebClient.post()
                 .uri("/ai/fusion")
@@ -104,7 +103,7 @@ public class InventoryService {
                         Mono.fromCallable(() -> {
                                     String glb1 = readGlbAsBase64Strict(tuple.getT1().getAnimalImage());
                                     String glb2 = readGlbAsBase64Strict(tuple.getT2().getAnimalImage());
-                                    return new AiFusionRequest(glb1, glb2, null, null); // ID 기반은 키포인트 없음
+                                    return new AiFusionRequest(glb1, glb2); // ID 기반은 키포인트 없음
                                 })
                                 .subscribeOn(Schedulers.boundedElastic())
                                 .flatMap(aiReq -> fastapiWebClient.post()
@@ -229,68 +228,5 @@ public class InventoryService {
         return fileId;
     }
 
-    /** FBX를 Unity Asset으로 변환하여 바이트 배열 반환 */
-    @Transactional(readOnly = true)
-    public byte[] convertFbxToUnityAssetAndGetBytes(String fileId, String assetType) throws IOException, InterruptedException {
-        // fileId로 파일 찾기 (저장된 파일명에서 fileId 추출)
-        Optional<AnimalImage> animalImageOpt = animalImageRepository.findAll().stream()
-                .filter(img -> img.getStoredFileName().startsWith(fileId))
-                .findFirst();
-
-        if (animalImageOpt.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다: " + fileId);
-        }
-
-        AnimalImage animalImage = animalImageOpt.get();
-        Path fbxPath = Paths.get(animalImage.getFilePath());
-
-        if (!Files.exists(fbxPath)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "FBX 파일이 존재하지 않습니다: " + animalImage.getFilePath());
-        }
-
-        // FBX → Unity Asset 변환 (GLB→FBX 단계 제거됨)
-        try {
-            log.info("FBX → Unity Asset 변환 시작: fileId={}, fbxPath={}", fileId, fbxPath);
-
-            // FBX → Unity Asset 변환
-            com.cob.twenty.domain.unity.service.UnityAssetService.AssetType type =
-                com.cob.twenty.domain.unity.service.UnityAssetService.AssetType.valueOf(assetType.toUpperCase());
-
-            String unityAssetPath = unityAssetService.convertFbxToUnityAsset(fbxPath.toString(), type, 1L);
-
-            // Unity Asset을 바이트 배열로 반환
-            return unityAssetService.prepareAssetForDownload(unityAssetPath, type);
-
-        } catch (Exception e) {
-            log.error("Unity Asset 변환 중 오류 발생: fileId={}", fileId, e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Unity Asset 변환에 실패했습니다: " + e.getMessage());
-        }
-    }
-
-    /** 업로드된 GLB를 바로 FBX Mock으로 처리하여 Unity Asset 변환 */
-    @Transactional
-    public byte[] convertUploadedGlbToUnityAsset(org.springframework.web.multipart.MultipartFile file, String assetType, Long userId)
-            throws IOException, InterruptedException {
-
-        // GLB 파일을 임시로 FBX처럼 처리 (Mock)
-        String fileId = UUID.randomUUID().toString();
-        Path tempDir = Paths.get(storageRoot, "temp", fileId);
-        Files.createDirectories(tempDir);
-
-        // GLB를 .fbx 확장자로 저장 (Mock)
-        String fbxFileName = fileId + ".fbx";
-        Path fbxPath = tempDir.resolve(fbxFileName);
-        file.transferTo(fbxPath.toFile());
-
-        log.info("GLB을 FBX로 Mock 처리: {}", fbxPath);
-
-        // Unity Asset 변환
-        com.cob.twenty.domain.unity.service.UnityAssetService.AssetType type =
-            com.cob.twenty.domain.unity.service.UnityAssetService.AssetType.valueOf(assetType.toUpperCase());
-
-        String unityAssetPath = unityAssetService.convertFbxToUnityAsset(fbxPath.toString(), type, userId);
-        return unityAssetService.prepareAssetForDownload(unityAssetPath, type);
-    }
 
 }

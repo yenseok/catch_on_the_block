@@ -9,7 +9,7 @@ RUN rm -rf package-lock.json node_modules && \
 COPY . .
 ARG VITE_APP_BASE_URL
 ENV VITE_APP_BASE_URL=$VITE_APP_BASE_URL
-RUN npm run build
+RUN npm run build -- --config ./tsconfig.app.json
 
 FROM nginx:stable-alpine
 COPY --from=builder /app/dist /usr/share/nginx/html

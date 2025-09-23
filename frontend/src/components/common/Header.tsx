@@ -1,40 +1,15 @@
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 
-export default function Header() {
-  const navigate = useNavigate();
-  const location = useLocation();
+// 1. Header가 받을 props의 타입을 정의합니다.
+// onGoHome 함수를 필수로 받도록 설정합니다.
+interface HeaderProps {
+  onGoHome: () => void;
+}
+
+// 2. 컴포넌트가 props를 받도록 수정하고, 내부의 navigate 로직을 제거합니다.
+export default function Header({ onGoHome }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
-
-  const getStatusText = () => {
-    switch (location.pathname) {
-      case "/":
-        return "COMMAND CENTER ACTIVE";
-      case "/login":
-        return "AUTHENTICATION MODE";
-      case "/logout":
-        return "SESSION TERMINATING";
-      case "/fusion":
-        return "FUSION LAB ONLINE";
-      case "/inventory":
-        return "INVENTORY SYSTEM";
-      case "/marketplace":
-        return "QUANTUM EXCHANGE";
-      default:
-        return "SYSTEM ONLINE";
-    }
-  };
-
-  const getStatusColor = () => {
-    switch (location.pathname) {
-      case "/login":
-      case "/logout":
-        return "text-cyan-400";
-      default:
-        return "text-emerald-400";
-    }
-  };
 
   return (
     <motion.header
@@ -43,11 +18,12 @@ export default function Header() {
       animate={{ y: 0 }}
       transition={{ duration: 0.8, ease: "easeOut" }}
     >
-      <div className="flex items-center h-[80px]">
-        {/* 왼쪽 섹션 */}
+      <div className="flex items-center h-[108px]">
+        {/* 왼쪽 섹션 (로고) */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-r border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          onClick={() => navigate("/")}
+          // 3. 부모로부터 전달받은 onGoHome 함수를 클릭 이벤트에 연결합니다.
+          onClick={onGoHome}
           whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
           transition={{ duration: 0.3 }}
         >
@@ -70,8 +46,6 @@ export default function Header() {
 
         {/* 중앙 섹션 */}
         <div className="flex-1 h-full bg-slate-600/60 backdrop-blur-sm flex items-center justify-between px-8">
-          
-
           {/* 중앙 검색창 */}
           <div className="flex-1 max-w-md mx-6">
             <div className="relative">
@@ -108,17 +82,12 @@ export default function Header() {
 
           {/* 우측 네비게이션 */}
           <div className="flex items-center space-x-6">
-           
-
-   
-           
-
             {/* 에셋 만들기 버튼 */}
             <motion.button
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => navigate("/fusion")}
+              // onClick={() => navigate("/fusion")} // FusionPage에서 이 버튼의 동작을 관리해야 합니다.
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
@@ -131,7 +100,7 @@ export default function Header() {
         {/* 오른쪽 섹션 */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          onClick={() => navigate("/login")}
+          // onClick={() => navigate("/login")} // 이 부분도 필요하다면 props로 받아야 합니다.
           whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
           transition={{ duration: 0.3 }}
         >
@@ -158,16 +127,17 @@ export default function Header() {
         className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-emerald-400/0 via-emerald-400 to-emerald-400/0"
         animate={{
           x: ["-100%", "100%"],
-          opacity: [0, 1, 0]
+          opacity: [0, 1, 0],
         }}
         transition={{
           duration: 3,
           repeat: Infinity,
           ease: "easeInOut",
-          repeatDelay: 2
+          repeatDelay: 2,
         }}
         style={{ width: "200px" }}
       />
     </motion.header>
   );
 }
+

@@ -1,18 +1,14 @@
 FROM node:18-alpine
 
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ libc6-compat
 
 WORKDIR /app
 
 RUN npm install -g truffle@5.11.5
 
-COPY package*.json ./
+COPY . .
 RUN npm install
 
-RUN ls -la node_modules/@openzeppelin/contracts/ || echo "OpenZeppelin not found"
-
-COPY . .
-
-RUN truffle compile --dry-run || echo "Compilation check failed"
+RUN ls -la node_modules/@openzeppelin/ || echo "OpenZeppelin not installed"
 
 CMD ["truffle", "migrate", "--network", "docker"]

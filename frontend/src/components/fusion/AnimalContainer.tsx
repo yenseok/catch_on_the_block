@@ -19,12 +19,19 @@ export const AnimalContainer = ({
   const isConverging = animationStage === AnimationStage.PARTICLE_CONVERGENCE;
   const isTransforming =
     animationStage === AnimationStage.PARTICLE_TRANSFORMATION;
-  const shouldHide = [
-    AnimationStage.MACHINE_WORKING,
-    AnimationStage.ANIMAL_REVEAL,
-    AnimationStage.DISAPPEARING,
-    AnimationStage.COMPLETE,
-  ].includes(animationStage);
+  // const shouldHide = [
+  //   AnimationStage.MACHINE_WORKING,
+  //   AnimationStage.ANIMAL_REVEAL,
+  //   AnimationStage.DISAPPEARING,
+  //   AnimationStage.COMPLETE,
+  // ].includes(animationStage);
+
+  const shouldHide = ([
+  AnimationStage.MACHINE_WORKING,
+  AnimationStage.ANIMAL_REVEAL,
+  AnimationStage.DISAPPEARING,
+  AnimationStage.COMPLETE,
+] as AnimationStage[]).includes(animationStage);
 
   // GLB 로딩 지연
   useEffect(() => {

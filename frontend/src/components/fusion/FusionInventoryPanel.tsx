@@ -6,6 +6,7 @@ import { MagicCircleScene } from "../effects/MagicCircleScene";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { normalizeGLB } from "../../utils/normalizeGLB";
 
 interface FusionInventoryPanelProps {
   onSetTest: () => void;
@@ -165,22 +166,18 @@ export const FusionInventoryPanel = ({
             }
           });
 
-          // 중심/바닥 맞춤 + 스케일 자동 조정
-          const box = new THREE.Box3().setFromObject(root);
-          const size = new THREE.Vector3();
-          const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
+          // === Normalize: upright(Y-up), center(0,0,0), snap-to-floor(y=0), scale to target footprint ===
+          const { finalSize } = normalizeGLB(root, { targetFootprint: 1.08, preferHeight: false });
+          const size = finalSize; // use normalized size for effects & camera
 
-          root.position.sub(center); // 중심 원점 이동
-          const newBox = new THREE.Box3().setFromObject(root);
-          const minY = newBox.min.y;
-          root.position.y -= minY;   // 바닥 y=0에 맞춤
-
-          const xy = Math.max(size.x, size.z) || 1;
-          const target = 0.9 * 1.2;  // 카드 내 반지름 대비 여유
-          const scale = target / xy;
-          root.scale.setScalar(scale);
+          // 5) 카메라 프레이밍 자동화 (정규화된 크기 기준)
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const fitDist = maxDim / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+          const dist = fitDist * 1.35;
+          camera.position.set(0, maxDim * 0.6, dist);
+          camera.near = Math.max(0.01, maxDim / 200);
+          camera.far = Math.max(50, maxDim * 50);
+          camera.updateProjectionMatrix();
 
           // Create a pivot group at world origin so rotation happens in-place
           spinGroup = new THREE.Group();
@@ -235,7 +232,7 @@ export const FusionInventoryPanel = ({
             grad.addColorStop(0.15, "rgba(255, 255, 255, 0.73)");
             grad.addColorStop(0.45, "rgba(255, 255, 255, 0.22)");
             grad.addColorStop(0.80, "rgba(255, 255, 255, 0.1)");
-            grad.addColorStop(1.00, "rgba(155,92,242,0.00)");
+            grad.addColorStop(1.00, "rgba(255,255,255,0.00)");
             g.fillStyle = grad;
             g.fillRect(0, 0, c.width, c.height);
             const tex = new THREE.CanvasTexture(c);
@@ -253,7 +250,7 @@ export const FusionInventoryPanel = ({
             blending: THREE.AdditiveBlending,
           });
           // Cylinder that is slightly larger than model footprint; height proportional to model height
-          const beamHeight = Math.max(2.2, size.y * 2.0);
+          const beamHeight = Math.max(1.6, size.y * 1.6);
           const beamRadius = Math.max(0.55, Math.max(size.x, size.z) * 0.55);
           const beamGeo = new THREE.CylinderGeometry(beamRadius, beamRadius * 1.25, beamHeight, 32, 1, true);
           const beamMesh = new THREE.Mesh(beamGeo, beamMat);
@@ -269,9 +266,10 @@ export const FusionInventoryPanel = ({
           if (root) root.renderOrder = 3;
           if (spinGroup) spinGroup.renderOrder = 3;
 
-          // camera target: horizontally center the object and aura
-          controls.target.set(0, Math.max(0.6, size.y * 0.55), 0);
-          controls.update();
+          // camera target: 객체 상중앙을 바라보게 (controls는 비활성화 상태)
+          // aim a bit lower so the object doesn't ride high in the frame
+          controls.target.set(0, Math.max(0.45, (Math.max(size.y, 0.001) * 0.5)), 0);
+          // controls.update();
         },
         undefined,
         (err) => console.error("GLB load error:", err)
@@ -284,7 +282,8 @@ export const FusionInventoryPanel = ({
         const t = clock.getElapsedTime();
         if (spinGroup) spinGroup.rotation.y = t * 0.4; // rotate around group pivot at origin
         if (root) {
-          root.position.y = Math.sin(t * 1.4) * 0.01 + 0.30; // 미세 부유 (raised)
+          // keep the model close to the floor: small float + low baseline
+          root.position.y = Math.sin(t * 1.1) * 0.06 + 0.06;
         }
         // controls.update(); // controls disabled
         renderer.render(scene, camera);

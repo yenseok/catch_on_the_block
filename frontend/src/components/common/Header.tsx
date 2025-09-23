@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 
-// 1. Header가 받을 props의 타입을 정의합니다.
-// onGoHome 함수를 필수로 받도록 설정합니다.
+// Header가 받을 props의 타입을 정의합니다.
 interface HeaderProps {
   onGoHome: () => void;
 }
 
-// 2. 컴포넌트가 props를 받도록 수정하고, 내부의 navigate 로직을 제거합니다.
+// 컴포넌트가 props를 받도록 수정합니다.
 export default function Header({ onGoHome }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -22,8 +21,7 @@ export default function Header({ onGoHome }: HeaderProps) {
         {/* 왼쪽 섹션 (로고) */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-r border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          // 3. 부모로부터 전달받은 onGoHome 함수를 클릭 이벤트에 연결합니다.
-          onClick={onGoHome}
+          onClick={onGoHome} // 부모로부터 받은 함수를 사용합니다.
           whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
           transition={{ duration: 0.3 }}
         >
@@ -87,7 +85,6 @@ export default function Header({ onGoHome }: HeaderProps) {
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              // onClick={() => navigate("/fusion")} // FusionPage에서 이 버튼의 동작을 관리해야 합니다.
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
@@ -100,7 +97,6 @@ export default function Header({ onGoHome }: HeaderProps) {
         {/* 오른쪽 섹션 */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          // onClick={() => navigate("/login")} // 이 부분도 필요하다면 props로 받아야 합니다.
           whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
           transition={{ duration: 0.3 }}
         >

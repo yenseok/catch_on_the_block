@@ -1,9 +1,11 @@
 import { useState } from "react";
+// 1. useNavigate 훅을 import 합니다.
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Header from "../components/common/Header";
 
 export default function Login() {
+  // 2. navigate 함수를 생성합니다.
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -14,7 +16,7 @@ export default function Login() {
     setIsLoading(true);
 
     // 로그인 로직 구현
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
 
     setIsLoading(false);
     navigate("/");
@@ -22,7 +24,8 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-emerald-900 relative overflow-hidden">
-      <Header />
+      {/* 3. Header에 onGoHome prop을 전달합니다. */}
+      <Header onGoHome={() => navigate("/")} />
 
       {/* 실험실 배경 효과 */}
       <div className="absolute inset-0 opacity-20">
@@ -47,7 +50,10 @@ export default function Login() {
         <div className="absolute right-1/4 top-0 w-px h-full bg-gradient-to-b from-transparent via-cyan-400/20 to-transparent"></div>
       </div>
 
-      <div className="flex items-center justify-center min-h-[calc(100vh-108px)]" style={{ paddingTop: "108px" }}>
+      <div
+        className="flex items-center justify-center min-h-[calc(100vh-108px)]"
+        style={{ paddingTop: "108px" }}
+      >
         {/* 로그인 폼 */}
         <motion.div
           className="relative z-10 w-full max-w-md"
@@ -126,7 +132,11 @@ export default function Login() {
                     <motion.div
                       className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full"
                       animate={{ rotate: 360 }}
-                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                      transition={{
+                        duration: 1,
+                        repeat: Infinity,
+                        ease: "linear",
+                      }}
                     />
                     <span>AUTHENTICATING...</span>
                   </div>
@@ -135,9 +145,7 @@ export default function Login() {
                 )}
 
                 {/* 버튼 글로우 효과 */}
-                <motion.div
-                  className="absolute inset-0 bg-emerald-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                />
+                <motion.div className="absolute inset-0 bg-emerald-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               </motion.button>
             </form>
 
@@ -171,8 +179,8 @@ export default function Login() {
               boxShadow: [
                 "0 0 0 0 rgba(34, 197, 94, 0.2)",
                 "0 0 0 10px rgba(34, 197, 94, 0)",
-                "0 0 0 0 rgba(34, 197, 94, 0)"
-              ]
+                "0 0 0 0 rgba(34, 197, 94, 0)",
+              ],
             }}
             transition={{ duration: 2, repeat: Infinity }}
           />
@@ -181,3 +189,4 @@ export default function Login() {
     </div>
   );
 }
+

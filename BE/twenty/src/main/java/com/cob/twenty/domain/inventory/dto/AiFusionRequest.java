@@ -9,7 +9,7 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiCombineRequest {
-    private String glb1Base64;
-    private String glb2Base64;
+public class AiFusionRequest {
+    private String image1Base64;  // 2D 이미지1 Base64
+    private String image2Base64;  // 2D 이미지2 Base64
 }

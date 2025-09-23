@@ -5,6 +5,9 @@ spring:
     profiles:
       active: ${SPRING_PROFILES_ACTIVE:local}
 
+    jmx:
+      enabled: false
+
     servlet:
       multipart:
         enabled: true

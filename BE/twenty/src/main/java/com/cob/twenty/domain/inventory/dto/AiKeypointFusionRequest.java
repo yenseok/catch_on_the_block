@@ -9,7 +9,7 @@ import lombok.AllArgsConstructor;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CombineModelsRequest {
-    private Long animalId1;
-    private Long animalId2;
+public class AiKeypointFusionRequest {
+    private String keypoints1Json;  // 수정된 키포인트 JSON1
+    private String keypoints2Json;  // 수정된 키포인트 JSON2
 }

@@ -12,8 +12,6 @@ dist
 dist-ssr
 *.local
 *.claude
-*.env
-*.backup
 
 # Editor directories and files
 .vscode/*

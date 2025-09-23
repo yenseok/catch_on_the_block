@@ -14,7 +14,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: update
     properties:
       hibernate:
         format_sql: true
@@ -35,6 +35,13 @@ file:
     path: ${FILE_OUTPUT_PATH:./storage/output}
   temp:
     path: ${FILE_TEMP_PATH:./storage/temp}
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+upload:
+  dir: C:/uploads
 
 custom:
   service:

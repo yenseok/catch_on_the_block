@@ -1,6 +1,6 @@
 require('dotenv').config();
 const { Web3 } = require('web3');
-const tokenArtifact = require('./build/contracts/Token.json');
+const tokenArtifact = require('../build/contracts/Token.json');
 
 async function testToken() {
   const web3 = new Web3('http://127.0.0.1:8545');

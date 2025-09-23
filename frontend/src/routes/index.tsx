@@ -1,20 +1,14 @@
 import { createBrowserRouter } from "react-router-dom";
-import Home from "../pages/Home.tsx";
-import Login from "../pages/Login.tsx";
-import Fusion from "../pages/Fusion.tsx";
+import GLBViewer from "../pages/GLBViewer";
+import FusionPage from "../pages/FusionPage";
 
 export const router = createBrowserRouter([
-
   {
     path: "/",
-    element: <Home />,
+    element: <GLBViewer></GLBViewer>,
   },
   {
-    path: "/login",
-    element: <Login />,
+    path: "/fusion",
+    element: <FusionPage></FusionPage>,
   },
-  {
-    path: "/Fusion",
-    element: <Fusion />,
-  }
 ]);

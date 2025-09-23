@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  truffle-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.truffle
+    volumes:
+      - ./S13P21A208/smart-contract:/app
+      - /app/node_modules
+    working_dir: /app
+    command: npm run dev
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+
+  ganache:
+    image: trufflesuite/ganache:latest
+    ports:
+      - "8545:8545"
+    command: >
+      --host 0.0.0.0
+      --port 8545
+      --networkId 5777
+      --accounts 10
+      --mnemonic "${MNEMONIC}"
+    volumes:
+      - ganache_data:/ganache_data
+
+  truffle-migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.truffle
+    volumes:
+      - ./S13P21A208/smart-contract:/app
+      - /app/node_modules
+    working_dir: /app
+    command: truffle migrate --network development
+    depends_on:
+      - ganache
+    environment:
+      - NODE_ENV=development
+
+  truffle-test:
+    build:
+      context: .
+      dockerfile: Dockerfile.truffle
+    volumes:
+      - ./S13P21A208/smart-contract:/app
+      - /app/node_modules
+    working_dir: /app
+    command: truffle test
+    depends_on:
+      - ganache
+    environment:
+      - NODE_ENV=test
+
+volumes:
+  ganache_data:

@@ -17,6 +17,18 @@ services:
       timeout: 5s
       retries: 5
 
+  ganache-local:
+    image: trufflesuite/ganache:latest
+    container_name: "local-ganache"
+    ports:
+      - "8545:8545"
+    command: >
+      --host 0.0.0.0
+      --port 8545
+      --networkId 5777
+      --accounts 10
+      --mnemonic "derive test sing talk topic viable sort above manage supply stay average"    
+
   # redis:
   #   image: redis:${REDIS_VERSION}
   #   container_name: ${REDIS_CONTAINER_NAME}

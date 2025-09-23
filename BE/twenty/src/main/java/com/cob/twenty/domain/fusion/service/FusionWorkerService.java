@@ -7,6 +7,8 @@ import com.cob.twenty.common.animal.repository.UserAnimalRepository;
 import com.cob.twenty.domain.fusion.dto.FusionJobRequest;
 import com.cob.twenty.domain.inventory.dto.AiFusionRequest;
 import com.cob.twenty.domain.inventory.dto.AiFusionResponse;
+import com.cob.twenty.domain.inventory.dto.AiImageTo3dResponse;
+import com.cob.twenty.domain.inventory.dto.AiKeypointFusionRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -95,51 +97,18 @@ public class FusionWorkerService {
             // Update status to PROCESSING
             fusionQueueService.updateJobStatus(jobId, "PROCESSING", null, null, null);
 
-            AiFusionRequest aiRequest;
-
             if ("ID_BASED".equals(job.getRequestType())) {
-                // ID 기반 처리
-                UserAnimal ua1 = findUserAnimalOr404(job.getAnimalId1());
-                UserAnimal ua2 = findUserAnimalOr404(job.getAnimalId2());
-
-                String glb1 = readGlbAsBase64Strict(ua1.getAnimalImage());
-                String glb2 = readGlbAsBase64Strict(ua2.getAnimalImage());
-
-                aiRequest = new AiFusionRequest(glb1, glb2, null, null); // ID 기반은 키포인트 없음
-            } else if ("UPLOAD_BASED".equals(job.getRequestType())) {
-                // 업로드 기반 처리 - 키포인트 포함
-                aiRequest = new AiFusionRequest(job.getGlbData1(), job.getGlbData2(), job.getKeypoints1Json(), job.getKeypoints2Json());
+                // ID 기반 처리 (기존 로직 유지)
+                processIdBasedFusion(job, jobId);
+            } else if ("IMAGE_BASED".equals(job.getRequestType())) {
+                // 이미지 기반 처리 - 1단계: 이미지 → 3D 변환
+                processImageTo3dConversion(job, jobId);
+            } else if ("KEYPOINT_FUSION".equals(job.getRequestType())) {
+                // 키포인트 기반 처리 - 2단계: 키포인트 → 합성
+                processKeypointFusion(job, jobId);
             } else {
                 throw new IllegalArgumentException("Unknown request type: " + job.getRequestType());
             }
-
-            // AI 융합 API 호출
-            AiFusionResponse aiResponse = fastapiWebClient.post()
-                    .uri("/ai/fusion")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(aiRequest)
-                    .retrieve()
-                    .bodyToMono(AiFusionResponse.class)
-                    .block();
-
-            if (aiResponse == null) {
-                throw new RuntimeException("AI fusion API returned null response");
-            }
-
-            // 결과 저장 (ID_BASED인 경우만)
-            Long resultAnimalId = null;
-            if ("ID_BASED".equals(job.getRequestType())) {
-                resultAnimalId = saveFusedAssetsAndLinkToUser(job.getUserId(), aiResponse);
-            }
-
-            // Update status to COMPLETED
-            fusionQueueService.updateJobStatus(
-                jobId,
-                "COMPLETED",
-                aiResponse.getFusedFbxBase64(),
-                resultAnimalId,
-                null
-            );
 
             log.info("Worker {} completed fusion job: {}", workerId, jobId);
 
@@ -219,5 +188,102 @@ public class FusionWorkerService {
         UserAnimal savedUA = userAnimalRepository.save(newUA);
 
         return savedUA.getId();
+    }
+
+    private void processIdBasedFusion(FusionJobRequest job, String jobId) {
+        try {
+            UserAnimal ua1 = findUserAnimalOr404(job.getAnimalId1());
+            UserAnimal ua2 = findUserAnimalOr404(job.getAnimalId2());
+
+            String glb1 = readGlbAsBase64Strict(ua1.getAnimalImage());
+            String glb2 = readGlbAsBase64Strict(ua2.getAnimalImage());
+
+            AiFusionRequest aiRequest = new AiFusionRequest(glb1, glb2);
+
+            AiFusionResponse aiResponse = fastapiWebClient.post()
+                    .uri("/ai/fusion")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(aiRequest)
+                    .retrieve()
+                    .bodyToMono(AiFusionResponse.class)
+                    .block();
+
+            if (aiResponse == null) {
+                throw new RuntimeException("AI fusion API returned null response");
+            }
+
+            Long resultAnimalId = saveFusedAssetsAndLinkToUser(job.getUserId(), aiResponse);
+
+            fusionQueueService.updateJobStatus(
+                jobId,
+                "COMPLETED",
+                aiResponse.getFusedFbxBase64(),
+                resultAnimalId,
+                null
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("ID-based fusion failed", e);
+        }
+    }
+
+    private void processImageTo3dConversion(FusionJobRequest job, String jobId) {
+        try {
+            AiFusionRequest aiRequest = new AiFusionRequest(job.getImageData1(), job.getImageData2());
+
+            AiImageTo3dResponse aiResponse = fastapiWebClient.post()
+                    .uri("/ai/image-to-3d")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(aiRequest)
+                    .retrieve()
+                    .bodyToMono(AiImageTo3dResponse.class)
+                    .block();
+
+            if (aiResponse == null) {
+                throw new RuntimeException("AI image-to-3d API returned null response");
+            }
+
+            fusionQueueService.updateJobStatusWithGlbAndKeypoints(
+                jobId,
+                "WAITING_FOR_KEYPOINTS",
+                aiResponse.getGlb1Base64(),
+                aiResponse.getGlb2Base64(),
+                aiResponse.getKeypoints1Json(),
+                aiResponse.getKeypoints2Json(),
+                null
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("Image-to-3D conversion failed", e);
+        }
+    }
+
+    private void processKeypointFusion(FusionJobRequest job, String jobId) {
+        try {
+            AiKeypointFusionRequest aiRequest = new AiKeypointFusionRequest(
+                job.getKeypoints1Json(),
+                job.getKeypoints2Json()
+            );
+
+            AiFusionResponse aiResponse = fastapiWebClient.post()
+                    .uri("/ai/fusion")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(aiRequest)
+                    .retrieve()
+                    .bodyToMono(AiFusionResponse.class)
+                    .block();
+
+            if (aiResponse == null) {
+                throw new RuntimeException("AI keypoint fusion API returned null response");
+            }
+
+            fusionQueueService.updateJobStatus(
+                jobId,
+                "COMPLETED",
+                aiResponse.getFusedFbxBase64(),
+                null,
+                null
+            );
+        } catch (Exception e) {
+            throw new RuntimeException("Keypoint fusion failed", e);
+        }
     }
 }

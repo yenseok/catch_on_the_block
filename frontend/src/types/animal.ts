@@ -11,16 +11,13 @@ export interface FusionResult {
   isNft: boolean;
 }
 
-// enum 대신 const assertion 사용
-export const AnimationStage = {
-  IDLE: "idle",
-  PARTICLE_TRANSFORMATION: "particle_transformation",
-  PARTICLE_CONVERGENCE: "particle_convergence",
-  CREATING: "creating",
-  MACHINE_WORKING: "machine_working",
-  ANIMAL_REVEAL: "animal_reveal",
-  DISAPPEARING: "disappearing",
-  COMPLETE: "complete",
-} as const;
-
-export type AnimationStage = typeof AnimationStage[keyof typeof AnimationStage];
+export enum AnimationStage {
+  IDLE = "idle",
+  PARTICLE_TRANSFORMATION = "particle_transformation", // 동물 → 파티클 변환
+  PARTICLE_CONVERGENCE = "particle_convergence", // 파티클 중앙 집결
+  CREATING = "creating", // 생성 단계
+  MACHINE_WORKING = "machine_working", // 기계 작동 단계
+  ANIMAL_REVEAL = "animal_reveal", // 새 동물 등장
+  DISAPPEARING = "disappearing", // 결과 동물 사라짐
+  COMPLETE = "complete", // 완료
+}

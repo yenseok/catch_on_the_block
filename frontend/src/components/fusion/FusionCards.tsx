@@ -23,26 +23,16 @@ export const FusionCards = ({
   const left = selectedAnimals[0];
   const right = selectedAnimals[1];
 
-  // const isMerging = [
-  //   AnimationStage.PARTICLE_CONVERGENCE,
-  //   AnimationStage.MACHINE_WORKING,
-  //   AnimationStage.CREATING,
-  // ].includes(animationStage);
+  const isMerging = [
+    AnimationStage.PARTICLE_CONVERGENCE,
+    AnimationStage.MACHINE_WORKING,
+    AnimationStage.CREATING,
+  ].includes(animationStage);
 
-  const isMerging = ([
-  AnimationStage.PARTICLE_CONVERGENCE,
-  AnimationStage.MACHINE_WORKING,
-  AnimationStage.CREATING,
-] as AnimationStage[]).includes(animationStage);
-
-  // const showResult = [
-  //   AnimationStage.ANIMAL_REVEAL,
-  //   AnimationStage.COMPLETE,
-  // ].includes(animationStage);
-const showResult = ([
-  AnimationStage.ANIMAL_REVEAL,
-  AnimationStage.COMPLETE,
-] as AnimationStage[]).includes(animationStage);
+  const showResult = [
+    AnimationStage.ANIMAL_REVEAL,
+    AnimationStage.COMPLETE,
+  ].includes(animationStage);
 
   return (
     <div className="absolute inset-0 pointer-events-none">

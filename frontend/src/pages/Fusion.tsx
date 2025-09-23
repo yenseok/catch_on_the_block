@@ -1,7 +1,3 @@
-<<<<<<< HEAD:frontend/src/pages/FusionPage.tsx
-export default function FusionPage() {
-  return <div>fusionpage입니다.</div>;
-=======
 import { useNavigate } from "react-router-dom";
 import { useAnimalStore } from "../stores/animalStore";
 import { useState, useEffect } from "react";
@@ -180,5 +176,4 @@ export default function FusionPage() {
       </div>
     </div>
   );
->>>>>>> fe-dev:frontend/src/pages/Fusion.tsx
 }

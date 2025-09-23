@@ -1,21 +1,11 @@
-FROM openjdk:17-jdk-slim AS builder
-
-WORKDIR /app
-
-COPY build.gradle settings.gradle gradlew ./
-COPY gradle gradle
-
-COPY src src
-
-RUN chmod +x gradlew && ./gradlew bootJar
-
+# JRE만 포함된 가벼운 최종 이미지를 사용합니다.
 FROM openjdk:17-slim
 
 WORKDIR /app
 
 ENV TZ=Asia/Seoul
 
-COPY --from=builder /app/build/libs/*.jar app.jar
+COPY app.jar app.jar
 
 EXPOSE 8080
 

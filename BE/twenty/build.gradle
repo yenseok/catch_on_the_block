@@ -25,8 +25,9 @@ repositories {
 }
 
 dependencies {
-	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-webflux'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 
 	implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -35,6 +36,7 @@ dependencies {
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.2.0'
 
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	// implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
 	compileOnly 'org.projectlombok:lombok'
@@ -45,8 +47,14 @@ dependencies {
 	// read .env file
     implementation 'io.github.cdimascio:dotenv-java:3.0.0'
 
-	// WebClient for external API calls
-	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+	// Web3J 의존성
+	implementation 'org.web3j:core:4.10.3'
+	implementation 'org.web3j:crypto:4.10.3'
+	implementation 'org.web3j:contracts:4.10.3'
+
+	// JSON 처리 (이미 있을 수도 있음)
+	implementation 'com.fasterxml.jackson.core:jackson-core'
+	implementation 'com.fasterxml.jackson.core:jackson-databind'
 }
 
 tasks.named('test') {

@@ -3,16 +3,14 @@ spring:
     activate:
       on-profile: prod
 
+  web3j:
+    client-address: http://twenty-ganache:8545
+
   datasource:
     url: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
-
-  data:
-    redis:
-      host: redis
-      port: 6379
 
   jpa:
     hibernate:
@@ -31,10 +29,26 @@ custom:
   service:
     url: "https://j13a208t.p.ssafy.io"
 
+
+storage:
+  root: ${STORAGE_ROOT:/app/storage}
+
+file:
+  input:
+    glb:
+      path: ${FILE_INPUT_GLB_PATH:/app/storage/input/glb}
+    json:
+      path: ${FILE_INPUT_JSON_PATH:/app/storage/input/json}
+  output:
+    path: ${FILE_OUTPUT_PATH:/app/storage/output}
+  temp:
+    path: ${FILE_TEMP_PATH:/app/storage/temp}
+
 logging:
   level:
     com.cob.twenty: INFO
     org.springframework.web: INFO
+    org.web3j: INFO
   file:
     name: /app/logs/application.log
   pattern:

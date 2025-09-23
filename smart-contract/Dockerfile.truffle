@@ -1,25 +1,14 @@
 FROM node:18-alpine
 
-# Install Python and build tools for native dependencies
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ libc6-compat
 
-# Set working directory
 WORKDIR /app
 
-# Install Truffle globally
 RUN npm install -g truffle@5.11.5
 
-# Copy package files
-COPY S13P21A208/smart-contract/package*.json ./
-
-# Install dependencies
+COPY . .
 RUN npm install
 
-# Copy source code
-COPY S13P21A208/smart-contract/ .
+RUN ls -la node_modules/@openzeppelin/ || echo "OpenZeppelin not installed"
 
-# Expose port for development server
-EXPOSE 3000
-
-# Default command
-CMD ["truffle", "develop"]
+CMD ["truffle", "migrate", "--network", "docker"]

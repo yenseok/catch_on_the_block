@@ -66,11 +66,14 @@ module.exports = {
     },
 
     // Docker Ganache (CI/CD용)
-    docker: {
-     host: "127.0.0.1",     // Localhost (default: none)
-     port: 8545,            // Docker Ganache port
-     network_id: "*",       // Any network (default: none)
-    },
+    // 수정된 설정
+  docker: {
+    host: "twenty-ganache",  // EC2의 Ganache 컨테이너 이름
+    port: 8545,
+    network_id: 5777,       // 고정된 네트워크 ID
+    gas: 6721975,
+    gasPrice: 20000000000
+  },
     //
     // An additional network, but with some advanced options…
     // advanced: {

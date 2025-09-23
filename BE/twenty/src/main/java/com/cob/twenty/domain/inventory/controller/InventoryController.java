@@ -115,7 +115,10 @@ public class InventoryController {
             String fileId = inventoryService.saveUploadedGlbFile(file, userId);
             return ResponseEntity.ok(fileId);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            e.printStackTrace(); // 콘솔에 에러 출력
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body("업로드 실패: " + e.getMessage()); // 에러 메시지를 그대로 응답
         }
     }
 

@@ -24,6 +24,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -45,7 +46,7 @@ public class InventoryService {
     private final com.cob.twenty.domain.unity.service.UnityAssetService unityAssetService;
 
     /** 파일 저장 루트 (기본: ./uploads) */
-    @Value("${storage.root:./uploads}")
+    @Value("${upload.dir:./uploads}")
     private String storageRoot;
 
     @Transactional(readOnly = true)
@@ -144,7 +145,8 @@ public class InventoryService {
         byte[] glbBytes = Base64.getDecoder().decode(fusedGlbBase64);
         byte[] fbxBytes = Base64.getDecoder().decode(fusedFbxBase64);
 
-        Path uploadDir = Paths.get(storageRoot, "animals", String.valueOf(ownerUserId), "fusion_" + UUID.randomUUID());
+        // 절대경로 기반으로 업로드 디렉토리 생성
+        Path uploadDir = Paths.get(new File(storageRoot).getAbsolutePath(), String.valueOf(ownerUserId));
         Files.createDirectories(uploadDir);
 
         // GLB 파일 저장
@@ -171,7 +173,7 @@ public class InventoryService {
                 .contentType("application/octet-stream")
                 .fileSize(fbxBytes.length)
                 .build();
-        AnimalImage savedFbx = animalImageRepository.save(fbxRow);
+        animalImageRepository.save(fbxRow);
 
         UserAnimal newUA = UserAnimal.builder()
                 .userId(ownerUserId)
@@ -180,7 +182,6 @@ public class InventoryService {
                 .build();
         UserAnimal savedUA = userAnimalRepository.save(newUA);
 
-        // 퓨전 결과로는 FBX Base64 반환 (Unity Asset 변환 전 단계)
         return new FusionResponse(fusedFbxBase64, savedUA.getId());
     }
 
@@ -198,7 +199,7 @@ public class InventoryService {
 
         // 사용자별 디렉토리 생성
         String fileId = UUID.randomUUID().toString();
-        Path uploadDir = Paths.get(storageRoot, "uploads", String.valueOf(userId));
+        Path uploadDir = Paths.get(storageRoot, String.valueOf(userId));
         Files.createDirectories(uploadDir);
 
         // 파일 저장

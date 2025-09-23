@@ -387,7 +387,7 @@ const GLBViewer = () => {
     // ---------------- Loop / Resize ----------------
     const clock = new THREE.Clock();
     const forward = new THREE.Vector3();
-    const Y_AXIS = new THREE.Vector3(0, 1, 0);
+    // const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
     const onResize = () => {
       renderer.setSize(window.innerWidth, window.innerHeight);

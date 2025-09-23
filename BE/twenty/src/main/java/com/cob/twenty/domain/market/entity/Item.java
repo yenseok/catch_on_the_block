@@ -12,7 +12,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "markets")
+@Table(name = "items")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -45,4 +45,14 @@ public class Item {
   @Column(name = "sales_count", nullable = false)
   @Builder.Default
   private Long salesCount = 0L;
+
+  @Column(name = "model_file_url", length = 500)
+  private String modelFileUrl;
+
+  @Column(name = "model_file_format", length = 10)
+  @Builder.Default
+  private String modelFileFormat = "GLB";
+
+  @Column(name = "model_file_size")
+  private Integer modelFileSize;
 }

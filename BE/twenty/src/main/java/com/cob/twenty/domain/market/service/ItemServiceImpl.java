@@ -2,9 +2,9 @@ package com.cob.twenty.domain.market.service;
 
 import com.cob.twenty.domain.market.entity.Item;
 import com.cob.twenty.domain.market.repository.ItemRepository;
-import io.swagger.v3.oas.annotations.servers.Server;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -20,6 +20,7 @@ public class ItemServiceImpl implements ItemService {
     if (item.getName() == null || item.getName().trim().isEmpty()) {
       throw new IllegalArgumentException("상품명은 필수입니다.");
     }
+
 
     if (item.getSeller() == null) {
       throw new IllegalArgumentException("판매자 정보는 필수입니다.");
@@ -55,12 +56,14 @@ public class ItemServiceImpl implements ItemService {
   }
 
   @Override
+  @Transactional
   public boolean deleteItem(Long itemId, Long sellerId) {
     int deletedCount =  itemRepository.softDeleteByIdAndSeller(itemId, sellerId);
     return deletedCount > 0;
   }
 
   @Override
+  @Transactional
   public void incrementSalesCount(Long itemId) {
 
   }

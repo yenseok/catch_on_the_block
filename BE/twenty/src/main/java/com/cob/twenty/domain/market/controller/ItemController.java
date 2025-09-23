@@ -120,7 +120,7 @@ public class ItemController {
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
-          .body(ApiResponse.error("상품 삭제 중 오류가 발생했습니다."));
+          .body(ApiResponse.error("상품 삭제 중 오류가 발생했습니다: " + e.getMessage()));
 
     }
   }

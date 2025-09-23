@@ -7,34 +7,34 @@ export default function Header() {
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
 
-  const getStatusText = () => {
-    switch (location.pathname) {
-      case "/":
-        return "COMMAND CENTER ACTIVE";
-      case "/login":
-        return "AUTHENTICATION MODE";
-      case "/logout":
-        return "SESSION TERMINATING";
-      case "/fusion":
-        return "FUSION LAB ONLINE";
-      case "/inventory":
-        return "INVENTORY SYSTEM";
-      case "/marketplace":
-        return "QUANTUM EXCHANGE";
-      default:
-        return "SYSTEM ONLINE";
-    }
-  };
+  // const getStatusText = () => {
+  //   switch (location.pathname) {
+  //     case "/":
+  //       return "COMMAND CENTER ACTIVE";
+  //     case "/login":
+  //       return "AUTHENTICATION MODE";
+  //     case "/logout":
+  //       return "SESSION TERMINATING";
+  //     case "/fusion":
+  //       return "FUSION LAB ONLINE";
+  //     case "/inventory":
+  //       return "INVENTORY SYSTEM";
+  //     case "/marketplace":
+  //       return "QUANTUM EXCHANGE";
+  //     default:
+  //       return "SYSTEM ONLINE";
+  //   }
+  // };
 
-  const getStatusColor = () => {
-    switch (location.pathname) {
-      case "/login":
-      case "/logout":
-        return "text-cyan-400";
-      default:
-        return "text-emerald-400";
-    }
-  };
+  // const getStatusColor = () => {
+  //   switch (location.pathname) {
+  //     case "/login":
+  //     case "/logout":
+  //       return "text-cyan-400";
+  //     default:
+  //       return "text-emerald-400";
+  //   }
+  // };
 
   return (
     <motion.header

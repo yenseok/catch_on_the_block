@@ -86,14 +86,8 @@ public class ItemInventoryServiceImpl implements ItemInventoryService {
   }
 
   @Override
-  public TransactionReceipt registerItem(String name, String
-                                           explanation, BigInteger price,
-                                         String glbFileHash, String
-                                           imageUrl, String sellerAddress) throws Exception {
-    Credentials sellerCredentials =
-      sellerAddress.equals(adminCredentials.getAddress())
-        ? adminCredentials
-        : Credentials.create(sellerAddress); // 실제로는 사용자 개인키 관리 필요
+  public TransactionReceipt registerItem(String name, String explanation, BigInteger price, String glbFileHash, String sellerAddress) throws Exception {
+    Credentials sellerCredentials = sellerAddress.equals(adminCredentials.getAddress()) ? adminCredentials : Credentials.create(sellerAddress); // 실제로는 사용자 개인키 관리 필요
 
     Function function = new Function(
       "registerItem",
@@ -101,8 +95,7 @@ public class ItemInventoryServiceImpl implements ItemInventoryService {
         new Utf8String(name),
         new Utf8String(explanation),
         new Uint256(price),
-        new Utf8String(glbFileHash),
-        new Utf8String(imageUrl)
+        new Utf8String(glbFileHash)
       ),
       Collections.emptyList()
     );
@@ -111,8 +104,7 @@ public class ItemInventoryServiceImpl implements ItemInventoryService {
   }
 
   @Override
-  public TransactionReceipt purchaseItem(BigInteger itemId, String
-    buyerAddress) throws Exception {
+  public TransactionReceipt purchaseItem(BigInteger itemId, String buyerAddress) throws Exception {
     Credentials buyerCredentials =
       buyerAddress.equals(adminCredentials.getAddress())
         ? adminCredentials

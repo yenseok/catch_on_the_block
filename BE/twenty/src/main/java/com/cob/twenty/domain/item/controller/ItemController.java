@@ -41,7 +41,7 @@ public class ItemController {
       return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 등록되었습니다.", response));
 
     } catch (Exception e) {
-      return ResponseEntity.badRequest().body(ApiResponse.error("상품 등록에 실패했습니다:" + e.getMessage()));
+      return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
 
     }
   }

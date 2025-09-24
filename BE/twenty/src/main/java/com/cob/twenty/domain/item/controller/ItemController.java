@@ -1,10 +1,10 @@
-package com.cob.twenty.domain.market.controller;
+package com.cob.twenty.domain.item.controller;
 
 import com.cob.twenty.common.response.ApiResponse;
-import com.cob.twenty.domain.market.dto.ItemRegisterRequest;
-import com.cob.twenty.domain.market.dto.ItemResponse;
-import com.cob.twenty.domain.market.entity.Item;
-import com.cob.twenty.domain.market.service.ItemService;
+import com.cob.twenty.domain.item.dto.ItemRegisterRequest;
+import com.cob.twenty.domain.item.dto.ItemResponse;
+import com.cob.twenty.domain.item.entity.Item;
+import com.cob.twenty.domain.item.service.ItemService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

@@ -1,4 +1,4 @@
-package com.cob.twenty.domain.market.entity;
+package com.cob.twenty.domain.item.entity;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.bouncycastle.crypto.prng.ThreadedSeedGenerator;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -28,7 +27,7 @@ public class Item {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "blockchain_item_id", unique = true, nullable = false)
+  @Column(name = "blockchain_item_id", unique = true, nullable = true)
   private Long blockchainItemId;
 
   @Column(name = "name", nullable = false, length = 100)

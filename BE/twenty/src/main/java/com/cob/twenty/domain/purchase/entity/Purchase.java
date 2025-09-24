@@ -1,4 +1,4 @@
-package com.cob.twenty.domain.market.entity;
+package com.cob.twenty.domain.purchase.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

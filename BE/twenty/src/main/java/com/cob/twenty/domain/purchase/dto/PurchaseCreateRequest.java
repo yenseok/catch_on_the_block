@@ -1,4 +1,4 @@
-package com.cob.twenty.domain.market.dto;
+package com.cob.twenty.domain.purchase.dto;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;

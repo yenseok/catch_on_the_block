@@ -1,7 +1,7 @@
-package com.cob.twenty.domain.market.repository;
+package com.cob.twenty.domain.purchase.repository;
 
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.entity.PurchaseState;
+import com.cob.twenty.domain.purchase.entity.Purchase;
+import com.cob.twenty.domain.purchase.entity.PurchaseState;
 import
   org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;

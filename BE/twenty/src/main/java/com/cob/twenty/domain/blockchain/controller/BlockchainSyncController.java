@@ -2,7 +2,7 @@ package com.cob.twenty.domain.blockchain.controller;
 
 import com.cob.twenty.common.response.ApiResponse;
 import com.cob.twenty.domain.blockchain.service.BlockchainSyncService;
-import com.cob.twenty.domain.market.entity.Purchase;
+import com.cob.twenty.domain.purchase.entity.Purchase;
 import com.cob.twenty.domain.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

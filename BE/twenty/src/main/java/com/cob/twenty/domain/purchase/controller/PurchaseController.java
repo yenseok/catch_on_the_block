@@ -1,10 +1,10 @@
-package com.cob.twenty.domain.market.controller;
+package com.cob.twenty.domain.purchase.controller;
 
 import com.cob.twenty.common.response.ApiResponse;
-import com.cob.twenty.domain.market.dto.PurchaseCreateRequest;
-import com.cob.twenty.domain.market.dto.PurchaseCreateResponse;
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.service.PurchaseService;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
+import com.cob.twenty.domain.purchase.entity.Purchase;
+import com.cob.twenty.domain.purchase.service.PurchaseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +35,7 @@ public class PurchaseController {
     }
   }
 
-  // 구매자별 구매 내역 (인벤토리)
+  // 내 구매 내역 조회(인벤토리)
   @GetMapping("/buyer/{buyerId}")
   public ResponseEntity<ApiResponse<List<Purchase>>>
   getPurchasesByBuyer(
@@ -44,26 +44,6 @@ public class PurchaseController {
     List<Purchase> purchases =
       purchaseService.getPurchasesByBuyer(buyerId);
     return ResponseEntity.ok(ApiResponse.success("구매 내역을 조회했습니다", purchases));
-  }
-
-  @GetMapping("/seller/{sellerId}")
-  public ResponseEntity<ApiResponse<List<Purchase>>>
-  getSalesBySeller(
-    @PathVariable Long sellerId) {
-
-    List<Purchase> sales =
-      purchaseService.getSalesBySeller(sellerId);
-    return ResponseEntity.ok(ApiResponse.success("판매 내역을 조회했습니다", sales));
-  }
-
-  // 구매 정보 상세 조회
-  @GetMapping("/{purchaseId}")
-  public ResponseEntity<ApiResponse<Purchase>> getPurchaseById(
-    @PathVariable Long purchaseId) {
-
-    Purchase purchase =
-      purchaseService.getPurchaseById(purchaseId);
-    return ResponseEntity.ok(ApiResponse.success("구매 정보를 조회했습니다", purchase));
   }
 
   // 구매 진행 상태 블록체인과 동기화

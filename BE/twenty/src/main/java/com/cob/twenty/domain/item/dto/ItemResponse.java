@@ -1,6 +1,6 @@
-package com.cob.twenty.domain.market.dto;
+package com.cob.twenty.domain.item.dto;
 
-import com.cob.twenty.domain.market.entity.Item;
+import com.cob.twenty.domain.item.entity.Item;
 import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Getter;

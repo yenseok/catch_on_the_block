@@ -1,6 +1,6 @@
-package com.cob.twenty.domain.market.repository;
+package com.cob.twenty.domain.item.repository;
 
-import com.cob.twenty.domain.market.entity.Item;
+import com.cob.twenty.domain.item.entity.Item;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

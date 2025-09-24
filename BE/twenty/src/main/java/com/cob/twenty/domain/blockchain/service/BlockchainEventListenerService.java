@@ -1,11 +1,11 @@
 package com.cob.twenty.domain.blockchain.service;
 
 import com.cob.twenty.config.blockchain.ContractAddresses;
-import com.cob.twenty.domain.market.entity.Item;
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.entity.PurchaseState;
-import com.cob.twenty.domain.market.repository.ItemRepository;
-import com.cob.twenty.domain.market.repository.PurchaseRepository;
+import com.cob.twenty.domain.item.entity.Item;
+import com.cob.twenty.domain.purchase.entity.Purchase;
+import com.cob.twenty.domain.purchase.entity.PurchaseState;
+import com.cob.twenty.domain.item.repository.ItemRepository;
+import com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,10 +25,8 @@ import org.web3j.abi.datatypes.generated.Uint256;
 import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.methods.request.EthFilter;
-import org.web3j.protocol.core.methods.response.Log;
 
 import java.math.BigInteger;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 

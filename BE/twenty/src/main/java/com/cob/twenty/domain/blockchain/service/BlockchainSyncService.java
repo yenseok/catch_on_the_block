@@ -2,10 +2,9 @@ package com.cob.twenty.domain.blockchain.service;
 
 import
   com.cob.twenty.domain.blockchain.dto.BlockchainTransaction;
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.entity.PurchaseState;
+import com.cob.twenty.domain.purchase.entity.Purchase;
 import
-  com.cob.twenty.domain.market.repository.PurchaseRepository;
+  com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;

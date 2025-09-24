@@ -2,7 +2,7 @@ package com.cob.twenty.domain.blockchain.service;
 
 import com.cob.twenty.config.blockchain.ContractAddresses;
 import com.cob.twenty.domain.blockchain.dto.BlockchainTransaction;
-import com.cob.twenty.domain.market.entity.PurchaseState;
+import com.cob.twenty.domain.purchase.entity.PurchaseState;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.web3j.abi.FunctionEncoder;

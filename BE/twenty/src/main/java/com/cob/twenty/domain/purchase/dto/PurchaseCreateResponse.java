@@ -1,8 +1,8 @@
-package com.cob.twenty.domain.market.dto;
+package com.cob.twenty.domain.purchase.dto;
 
 
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.entity.PurchaseState;
+import com.cob.twenty.domain.purchase.entity.Purchase;
+import com.cob.twenty.domain.purchase.entity.PurchaseState;
 import lombok.Builder;
 import lombok.Data;
 

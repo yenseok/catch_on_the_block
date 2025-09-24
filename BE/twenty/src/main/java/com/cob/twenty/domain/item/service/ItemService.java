@@ -1,6 +1,6 @@
-package com.cob.twenty.domain.market.service;
+package com.cob.twenty.domain.item.service;
 
-import com.cob.twenty.domain.market.entity.Item;
+import com.cob.twenty.domain.item.entity.Item;
 
 import java.util.List;
 

@@ -16,27 +16,6 @@ public enum PurchaseState {
   private final String displayName;
   private final String description;
 
-  public static PurchaseState fromBlockchainStatus(int blockchainStatus) {
-    return switch (blockchainStatus) {
-      case 0 -> PURCHASED;
-      case 1 -> PAID;
-      case 2 -> SENT;
-      case 3 -> COMPLETED;
-      case 4 -> CANCELLED;
-      default -> throw new IllegalArgumentException("Invalid blockchain status: " + blockchainStatus);
-    };
-  }
-
-  public int toBlockchainStatus() {
-    return switch (this) {
-      case INITIAL -> 0;
-      case PURCHASED -> 0;
-      case PAID -> 1;
-      case SENT -> 2;
-      case COMPLETED -> 3;
-      case CANCELLED -> 4;
-    };
-  }
 
   public boolean isCompleted() {
     return this == COMPLETED;

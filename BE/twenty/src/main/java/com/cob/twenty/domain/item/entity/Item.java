@@ -27,9 +27,6 @@ public class Item {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "blockchain_item_id", unique = true, nullable = true)
-  private Long blockchainItemId;
-
   @Column(name = "name", nullable = false, length = 100)
   private String name;
 
@@ -46,8 +43,6 @@ public class Item {
   @Column(name = "seller_id", nullable = false)
   private Long sellerId;
 
-  @Column(name = "seller_address", nullable = false, length = 42)
-  private String sellerAddress;
 
   @CreatedDate
   @Column(name = "registered_at", nullable = false, updatable = false)
@@ -64,18 +59,9 @@ public class Item {
   @Column(name = "model_file_url", length = 500, nullable = false)
   private String modelFileUrl;
 
-  @Column(name = "glb_file_hash", length = 200)
-  private String glbFileHash;
 
-  @Column(name = "model_file_format", length = 10)
-  @Builder.Default
-  private String modelFileFormat = "GLB";
 
-  @Column(name = "model_file_size")
-  private Integer modelFileSize;
 
-  @Column(name = "blockchain_tx_hash", length = 66)
-  private String blockchainTxHash;
 
   public void incrementSalesCount() {
     this.salesCount++;
@@ -91,7 +77,4 @@ public class Item {
     return this.sellerId.equals(userId);
   }
 
-  public boolean isOwnedBy(String walletAddress){
-    return this.sellerAddress.equals(walletAddress);
-  }
 }

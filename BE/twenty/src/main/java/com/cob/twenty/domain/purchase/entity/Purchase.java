@@ -23,8 +23,6 @@ public class Purchase {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "blockchain_transaction_id", unique = true, nullable = false)
-  private Long blockchainTransactionId;
 
   @Column(name = "item_id", nullable = false)
   private Long itemId;
@@ -38,8 +36,6 @@ public class Purchase {
   @Column(name = "seller_id", nullable = false)
   private Long sellerId;
 
-  @Column(name = "seller_address", nullable = false, length = 42)
-  private String sellerAddress;
 
   @Column(name = "price", precision = 65, scale = 0, nullable = false)
   private BigInteger price;
@@ -49,11 +45,6 @@ public class Purchase {
   @Builder.Default
   private PurchaseState status = PurchaseState.PURCHASED;
 
-  @Column(name = "purchase_tx_hash", length = 66)
-  private String purchaseTxHash;
-
-  @Column(name = "completion_tx_hash", length = 66)
-  private String completionTxHash;
 
   @CreatedDate
   @Column(name = "created_at", nullable = false, updatable = false)
@@ -75,10 +66,6 @@ public class Purchase {
     }
   }
 
-  public void updateCompletionTxHash(String txHash) {
-    this.completionTxHash = txHash;
-    this.updatedAt = LocalDateTime.now();
-  }
 
   public boolean isCompleted() {
     return this.status == PurchaseState.COMPLETED;

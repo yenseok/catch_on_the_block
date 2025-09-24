@@ -1,17 +1,18 @@
-package com.cob.twenty.domain.market.service;
+package com.cob.twenty.domain.purchase.service;
 
-import com.cob.twenty.domain.blockchain.dto.BlockchainItem;
+import com.cob.twenty.domain.blockchain.dto.BlockchainTransaction;
+import com.cob.twenty.domain.blockchain.service.EscrowService;
 import
   com.cob.twenty.domain.blockchain.service.ItemInventoryService;
 import com.cob.twenty.domain.blockchain.service.TokenService;
 import com.cob.twenty.domain.blockchain.util.Web3jUtils;
-import com.cob.twenty.domain.market.dto.PurchaseCreateRequest;
-import com.cob.twenty.domain.market.dto.PurchaseCreateResponse;
-import com.cob.twenty.domain.market.entity.Item;
-import com.cob.twenty.domain.market.entity.Purchase;
-import com.cob.twenty.domain.market.entity.PurchaseState;
-import com.cob.twenty.domain.market.repository.ItemRepository;
-import com.cob.twenty.domain.market.repository.PurchaseRepository;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
+import com.cob.twenty.domain.item.entity.Item;
+import com.cob.twenty.domain.purchase.entity.Purchase;
+import com.cob.twenty.domain.purchase.entity.PurchaseState;
+import com.cob.twenty.domain.item.repository.ItemRepository;
+import com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,6 @@ import org.web3j.abi.datatypes.Event;
 import org.web3j.abi.datatypes.Type;
 import org.web3j.abi.datatypes.generated.Uint256;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
-import org.web3j.tx.Contract;
 
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -40,6 +40,7 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final PurchaseRepository purchaseRepository;
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
+  private final EscrowService escrowService;
 
   private final TokenService tokenService;
   private final ItemInventoryService itemInventoryService;
@@ -47,68 +48,69 @@ public class PurchaseServiceImpl implements PurchaseService {
 
   @Override
   @Transactional
-  public PurchaseCreateResponse
-  createPurchase(PurchaseCreateRequest request) {
+  public PurchaseCreateResponse createPurchase(PurchaseCreateRequest request) {
     try {
-      // 1. 입력값 검증
+      // 1. 기본 검증
       validatePurchaseRequest(request);
 
-      // 2. 아이템 정보 조회 (DB + 블록체인)
-      Item item = getAndValidateItem(request.getItemId());
+      // 2. 아이템 조회
+      Item item = itemRepository.findById(request.getItemId())
+        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
-      // 3. 구매자 정보 조회
-      User buyer = getAndValidateBuyer(request.getBuyerId());
+      // 3. 구매자 조회
+      User buyer = userRepository.findById(request.getBuyerId())
+        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 구매자입니다"));
 
-      // 4. 판매자 정보 조회
-      User seller =
-        userRepository.findById(item.getSellerId())
-          .orElseThrow(() -> new
-            IllegalArgumentException("판매자를 찾을 수 없습니다"));
+      // 4. 간단한 잔액 체크 (DB만)
+      if (buyer.getTokenBalance().compareTo(item.getPrice()) < 0) {
+        throw new IllegalArgumentException("잔액이 부족합니다");
+      }
 
-      // 5. 중복 구매 확인
-      checkDuplicatePurchase(buyer.getId(), item.getId());
-
-      // 6. 잔액 확인
-      validateBuyerBalance(buyer, item.getPrice());
-
-      // 7. 블록체인 구매 실행 (approve + purchase)
-      TransactionReceipt receipt =
-        executePurchaseOnBlockchain(buyer, item);
-
-      // 8. 블록체인 이벤트에서 거래 ID 추출
-      Long blockchainTransactionId =
-        extractTransactionIdFromReceipt(receipt);
-
-      // 9. DB에 구매 정보 저장
-      Purchase purchase = savePurchaseToDatabase(buyer,
-        seller, item, blockchainTransactionId, receipt);
-
-      // 10. 아이템 상태 업데이트 (판매 완료)
-      updateItemAfterPurchase(item);
-
-      // 11. 사용자 잔액 업데이트
-      updateUserBalancesAfterPurchase(buyer, seller, item.getPrice());
-
-      log.info("구매 완료: 구매자={}, 아이템={}, 거래ID={}",
-        buyer.getId(), item.getId(),
-        blockchainTransactionId);
-
-      return PurchaseCreateResponse.fromEntity(
-        purchase,
-        item.getName(),
-        web3jUtils.weiToCTB(item.getPrice())
+      // 5. 블록체인 구매 실행
+      TransactionReceipt receipt = itemInventoryService.purchaseItem(
+        BigInteger.valueOf(item.getBlockchainItemId()),
+        buyer.getWalletAddress()
       );
 
-    } catch (IllegalArgumentException e) {
-      log.warn("구매 실패 - 입력값 오류: {}", e.getMessage());
-      return PurchaseCreateResponse.error(e.getMessage());
+      // 6. 이벤트에서 실제 거래 ID 추출 (기존 메서드 재사용)
+      Long blockchainTransactionId = extractTransactionIdFromReceipt(receipt);
+
+      // 7. Purchase 저장
+      Purchase purchase = Purchase.builder()
+        .blockchainTransactionId(blockchainTransactionId) // 실제 거래 ID
+        .itemId(item.getId())
+        .buyerId(buyer.getId())
+        .buyerAddress(buyer.getWalletAddress())
+        .sellerId(item.getSellerId())
+        .sellerAddress(getSellerAddress(item.getSellerId())) // 실제 판매자 주소
+        .price(item.getPrice())
+        .status(PurchaseState.PURCHASED)
+        .purchaseTxHash(receipt.getTransactionHash())
+        .build();
+
+
+      purchaseRepository.save(purchase);
+
+      // 7. 아이템 상태 업데이트
+      item.updateAvailability(false);
+      itemRepository.save(item);
+
+      return PurchaseCreateResponse.fromEntity(purchase, item.getName(),
+        web3jUtils.weiToCTB(item.getPrice()));
+
     } catch (Exception e) {
-      log.error("구매 실패 - 시스템 오류: {}", e.getMessage(),
-        e);
-      return PurchaseCreateResponse.error("구매 처리 중 오류가 발생했습니다: " + e.getMessage());
+      log.error("구매 실패: {}", e.getMessage(), e);
+      return PurchaseCreateResponse.error("구매 실패: " + e.getMessage());
     }
   }
 
+  private String getSellerAddress(Long sellerId) {
+    return userRepository.findById(sellerId)
+      .map(User::getWalletAddress)
+      .orElse("unknown");
+  }
+
+  // 구매 요청 기본 검증
   private void validatePurchaseRequest(PurchaseCreateRequest
                                          request) {
     if (request.getItemId() == null) {
@@ -184,11 +186,16 @@ public class PurchaseServiceImpl implements PurchaseService {
     // ItemPurchased 이벤트에서 transactionId 추출
     Event event = new Event("ItemPurchased",
       Arrays.asList(
-        new TypeReference<Uint256>(true) {},  // itemId
-        new TypeReference<Address>(true) {},  // buyer
-        new TypeReference<Address>(true) {},  // seller
-        new TypeReference<Uint256>() {},      // transactionId
-        new TypeReference<Uint256>() {}       // price
+        new TypeReference<Uint256>(true) {
+        },  // itemId
+        new TypeReference<Address>(true) {
+        },  // buyer
+        new TypeReference<Address>(true) {
+        },  // seller
+        new TypeReference<Uint256>() {
+        },      // transactionId
+        new TypeReference<Uint256>() {
+        }       // price
       )
     );
 
@@ -264,12 +271,6 @@ public class PurchaseServiceImpl implements PurchaseService {
   }
 
   @Override
-  public List<Purchase> getSalesBySeller(Long sellerId) {
-    return
-      purchaseRepository.findBySellerIdOrderByCreatedAtDesc(sellerId);
-  }
-
-  @Override
   public Purchase getPurchaseById(Long purchaseId) {
     return purchaseRepository.findById(purchaseId)
       .orElseThrow(() -> new
@@ -279,12 +280,30 @@ public class PurchaseServiceImpl implements PurchaseService {
   @Override
   @Transactional
   public Purchase updatePurchaseStatus(Long purchaseId) {
-    // 블록체인과 동기화하여 상태 업데이트하는 로직
-    // 추후 이벤트 리스닝으로 자동화 예정
     Purchase purchase = getPurchaseById(purchaseId);
 
-    // TODO: 블록체인에서 실제 상태 조회 후 업데이트
+    try {
+      // 블록체인에서 트랜잭션 상태 조회
+      BigInteger txId = BigInteger.valueOf(purchase.getBlockchainTransactionId());
+      BlockchainTransaction blockchainTx = escrowService.getTransaction(txId);
 
-    return purchase;
+      // 블록체인 상태에 따라 Purchase 상태 업데이트
+      if (blockchainTx.getStatus().isCompleted()) {
+        purchase.updateStatus(PurchaseState.COMPLETED);
+
+        if (blockchainTx.getCompletionTxHash() != null) {
+          purchase.updateCompletionTxHash(blockchainTx.getCompletionTxHash());
+        }
+
+      } else if (blockchainTx.getStatus().isCancelled()) {
+        purchase.updateStatus(PurchaseState.CANCELLED);
+      }
+
+      return purchaseRepository.save(purchase);
+    } catch (Exception e) {
+      log.error("블록체인 동기화 실패: purchaseId=", purchaseId, e);
+      throw new RuntimeException("블록체인과 동기화할 수 없습니다.", e);
+    }
+
   }
 }

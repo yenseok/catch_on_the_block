@@ -6,6 +6,9 @@ import { MagicCircleScene } from "../effects/MagicCircleScene";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { normalizeGLB } from "../../utils/normalizeGLB";
 
 interface FusionInventoryPanelProps {
@@ -27,6 +30,29 @@ export const FusionInventoryPanel = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
+
+  // dynamic bottom padding so the scroll area doesn't go under the fixed progress panel
+  const [bottomPad, setBottomPad] = useState<number>(96);
+
+  useEffect(() => {
+    const el = document.getElementById('experiment-progress');
+    if (!el) return;
+
+    const update = () => {
+      const h = el.getBoundingClientRect().height || 0;
+      setBottomPad(h + 16); // add a small breathing room
+    };
+
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener('resize', update);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
@@ -148,6 +174,17 @@ export const FusionInventoryPanel = ({
       scene.add(dir);
 
       const loader = new GLTFLoader();
+      const draco = new DRACOLoader();
+      draco.setDecoderPath("https://www.gstatic.com/draco/v1/decoders/");
+      loader.setDRACOLoader(draco);
+      loader.setMeshoptDecoder(MeshoptDecoder);
+
+      const ktx2Loader = new KTX2Loader();
+      ktx2Loader.setTranscoderPath('https://www.gstatic.com/basis-universal/');
+      ktx2Loader.detectSupport(renderer);
+      loader.setKTX2Loader(ktx2Loader);
+
+      console.log('GLTFLoader setup complete with Draco, Meshopt, and KTX2 support');
       let root: THREE.Object3D | null = null;
       let spinGroup: THREE.Group | null = null;
 
@@ -167,16 +204,22 @@ export const FusionInventoryPanel = ({
           });
 
           // === Normalize: upright(Y-up), center(0,0,0), snap-to-floor(y=0), scale to target footprint ===
+          console.log('🔄 Normalizing GLB model...');
           const { finalSize } = normalizeGLB(root, { targetFootprint: 1.08, preferHeight: false });
           const size = finalSize; // use normalized size for effects & camera
+          console.log('✅ GLB normalization complete, final size:', size);
 
-          // 5) 카메라 프레이밍 자동화 (정규화된 크기 기준)
-          const maxDim = Math.max(size.x, size.y, size.z);
-          const fitDist = maxDim / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
-          const dist = fitDist * 1.35;
-          camera.position.set(0, maxDim * 0.6, dist);
-          camera.near = Math.max(0.01, maxDim / 200);
-          camera.far = Math.max(50, maxDim * 50);
+          // 5) 카메라 프레이밍 자동화 (정규화된 크기 기준) with better visibility
+          let maxDim = Math.max(size.x, size.y, size.z);
+          if (maxDim < 1e-4) maxDim = 1;
+
+          const fovRad = THREE.MathUtils.degToRad(camera.fov * 0.5);
+          const fitDist = maxDim / (2 * Math.tan(fovRad));
+          const dist = Math.max(2.5, fitDist * 1.8);
+
+          camera.position.set(0, Math.max(0.8, maxDim * 0.5), dist);
+          camera.near = Math.max(0.01, maxDim / 500);
+          camera.far = Math.max(100, maxDim * 100);
           camera.updateProjectionMatrix();
 
           // Create a pivot group at world origin so rotation happens in-place
@@ -266,13 +309,24 @@ export const FusionInventoryPanel = ({
           if (root) root.renderOrder = 3;
           if (spinGroup) spinGroup.renderOrder = 3;
 
-          // camera target: 객체 상중앙을 바라보게 (controls는 비활성화 상태)
-          // aim a bit lower so the object doesn't ride high in the frame
-          controls.target.set(0, Math.max(0.45, (Math.max(size.y, 0.001) * 0.5)), 0);
-          // controls.update();
+          // camera target: 객체 중심을 바라보게 설정
+          const targetY = Math.max(0.3, size.y * 0.4);
+          controls.target.set(0, targetY, 0);
+          camera.lookAt(0, targetY, 0);
+
+          console.log('Model loaded and positioned:', {
+            size: { x: size.x.toFixed(2), y: size.y.toFixed(2), z: size.z.toFixed(2) },
+            maxDim: maxDim.toFixed(2),
+            cameraPos: camera.position,
+            targetY: targetY.toFixed(2)
+          });
         },
         undefined,
-        (err) => console.error("GLB load error:", err)
+        (err) => {
+          console.error("GLB load error:", err);
+          const errorMsg = (err as any)?.message || err?.toString() || "GLB load failed";
+          console.log('Detailed error info:', { error: err, url, fileSize: file.size });
+        }
       );
 
       // 부유/자동회전
@@ -281,10 +335,10 @@ export const FusionInventoryPanel = ({
       const animate = () => {
         const t = clock.getElapsedTime();
         if (spinGroup) spinGroup.rotation.y = t * 0.4; // rotate around group pivot at origin
-        if (root) {
-          // keep the model close to the floor: small float + low baseline
-          root.position.y = Math.sin(t * 1.1) * 0.06 + 0.06;
-        }
+        // ❌ 모델 부유 애니메이션 제거: 바닥에 모델을 고정
+        // if (root) {
+        //   root.position.y = Math.sin(t * 1.1) * 0.04 + 0.02;
+        // }
         // controls.update(); // controls disabled
         renderer.render(scene, camera);
         raf = requestAnimationFrame(animate);
@@ -311,6 +365,9 @@ export const FusionInventoryPanel = ({
         renderer.dispose();
         if (root) scene.remove(root);
         if (spinGroup) scene.remove(spinGroup);
+        // Dispose decoders
+        try { draco.dispose(); } catch (e) { console.warn('Draco dispose error:', e); }
+        try { ktx2Loader.dispose(); } catch (e) { console.warn('KTX2 dispose error:', e); }
         URL.revokeObjectURL(url);
       };
     }, [url]);
@@ -368,7 +425,10 @@ export const FusionInventoryPanel = ({
       </div>
 
       {/* === Scrollable content area (lists) === */}
-      <div className="flex-1 min-h-0 space-y-4 pb-72 md:pb-80">
+      <div
+        className="flex-1 min-h-0 space-y-4"
+        style={{ paddingBottom: bottomPad }}
+      >
 
    
 
@@ -534,8 +594,6 @@ export const FusionInventoryPanel = ({
         </div>
       </div>
 
-      {/* spacer to avoid bottom overlay covering last item */}
-      <div aria-hidden className="h-72 md:h-80" />
       {/* end scroll container */}
       </div>
     </div>

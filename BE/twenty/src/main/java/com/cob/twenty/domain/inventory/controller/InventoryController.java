@@ -124,22 +124,6 @@ public class InventoryController {
         }
     }
 
-    /** GLB 단순 업로드 (ID 발급) */
-    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<String> uploadGlb(@RequestPart("file") MultipartFile file) {
-        try {
-            // TODO: 실제로는 인증된 사용자 ID를 사용해야 함
-            Long userId = 1L;
-
-            String fileId = inventoryService.saveUploadedGlbFile(file, userId);
-            return ResponseEntity.ok(fileId);
-        } catch (Exception e) {
-            e.printStackTrace(); // 콘솔에 에러 출력
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body("업로드 실패: " + e.getMessage()); // 에러 메시지를 그대로 응답
-        }
-    }
 
     /** FBX 파일 다운로드 */
     @GetMapping("/fusion/download/{jobId}")

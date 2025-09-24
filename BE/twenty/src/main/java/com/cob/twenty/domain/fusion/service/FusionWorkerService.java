@@ -247,8 +247,8 @@ public class FusionWorkerService {
                 "WAITING_FOR_KEYPOINTS",
                 aiResponse.getGlb1Base64(),
                 aiResponse.getGlb2Base64(),
-                aiResponse.getKeypoints1Json(),
-                aiResponse.getKeypoints2Json(),
+                null,
+                null,
                 null
             );
         } catch (Exception e) {
@@ -259,7 +259,9 @@ public class FusionWorkerService {
     private void processKeypointFusion(FusionJobRequest job, String jobId) {
         try {
             AiKeypointFusionRequest aiRequest = new AiKeypointFusionRequest(
+                job.getGlbData1(),
                 job.getKeypoints1Json(),
+                job.getGlbData2(),
                 job.getKeypoints2Json()
             );
 

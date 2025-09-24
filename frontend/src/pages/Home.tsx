@@ -25,6 +25,9 @@ export default function TestHome() {
       READY: "bg-orange-400",
       STANDBY: "bg-gray-400"
     };
+
+
+    
     return colors[status as keyof typeof colors] || "bg-gray-400";
   };
 

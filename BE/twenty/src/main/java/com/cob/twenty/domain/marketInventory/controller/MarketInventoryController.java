@@ -1,10 +1,8 @@
-package com.cob.twenty.domain.item.controller;
+package com.cob.twenty.domain.marketInventory.controller;
 
 import com.cob.twenty.common.response.ApiResponse;
-import com.cob.twenty.domain.item.dto.UserPurchasedItemResponse;
-import com.cob.twenty.domain.item.entity.UserPurchasedItem;
-import com.cob.twenty.domain.item.repository.UserPurchasedItemRepository;
-import com.cob.twenty.domain.item.service.UserPurchasedItemService;
+import com.cob.twenty.domain.marketInventory.dto.MarketInventoryResponse;
+import com.cob.twenty.domain.marketInventory.service.MarketInventoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -20,29 +18,34 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/item/purchased")
-public class UserPurchasedItemController {
+@RequestMapping("/api/market/inventory")
+public class MarketInventoryController {
 
-  private final UserPurchasedItemService userPurchasedItemService;
+  private final MarketInventoryService marketInventoryService;
 
   // 구매한 아이템 목록 조회
   @GetMapping("/{userId}")
-  public ResponseEntity<ApiResponse<List<UserPurchasedItemResponse>>> getPurchasedItems(@PathVariable Long userId){
-    List<UserPurchasedItemResponse> items = userPurchasedItemService.getPurchasedItems(userId);
+  public ResponseEntity<ApiResponse<List<MarketInventoryResponse>>> getPurchasedItems(@PathVariable Long userId){
+    try {
+
+    List<MarketInventoryResponse> items = marketInventoryService.getPurchasedItems(userId);
 
     return ResponseEntity.ok(ApiResponse.success("구매한 아이템 목록 조회 성공", items));
+    }catch (Exception e) {
+      return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+    }
   }
 
   // 다운로드
   @GetMapping("/download/{userId}/{itemId}")
   public ResponseEntity<Resource> downloadModel(@PathVariable Long userId, @PathVariable Long itemId){
     try {
-      if(!userPurchasedItemService.checkDownloadPermission(userId, itemId)){
+      if(!marketInventoryService.checkDownloadPermission(userId, itemId)){
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
       }
 
       // 파일 다운로드 로직
-      Resource resource = userPurchasedItemService.downloadGLBFile(userId, itemId);
+      Resource resource = marketInventoryService.downloadGLBFile(userId, itemId);
 
       return ResponseEntity.ok()
           .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"model.glb\"")

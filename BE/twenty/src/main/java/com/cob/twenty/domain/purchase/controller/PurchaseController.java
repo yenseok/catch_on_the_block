@@ -15,7 +15,7 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/purchases")
+@RequestMapping("/api/market/purchases")
 @Slf4j
 public class PurchaseController {
 
@@ -37,13 +37,14 @@ public class PurchaseController {
 
   // 내 구매 내역 조회(인벤토리)
   @GetMapping("/buyer/{buyerId}")
-  public ResponseEntity<ApiResponse<List<Purchase>>>
-  getPurchasesByBuyer(
-    @PathVariable Long buyerId) {
-
-    List<Purchase> purchases =
-      purchaseService.getPurchasesByBuyer(buyerId);
-    return ResponseEntity.ok(ApiResponse.success("구매 내역을 조회했습니다", purchases));
+  public ResponseEntity<ApiResponse<List<Purchase>>> getPurchasesByBuyer(@PathVariable Long buyerId) {
+    try {
+      List<Purchase> purchases = purchaseService.getPurchasesByBuyer(buyerId);
+      return ResponseEntity.ok(ApiResponse.success("구매 내역을 조회했습니다", purchases));
+    } catch (Exception e) {
+      log.error("구매 내역 조회 실패: {}", e.getMessage(), e);
+      return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+    }
   }
 
 

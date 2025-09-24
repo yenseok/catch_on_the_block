@@ -44,7 +44,7 @@ public class ItemServiceImpl implements ItemService {
       .salesCount(0L)
       .build();
 
-    return itemRepository.save(item);
+    return itemRepository.save(itemToSave);
   }
 
   @Override
@@ -63,6 +63,10 @@ public class ItemServiceImpl implements ItemService {
 
   @Override
   public Item getItemById(Long itemId) {
+    if (!itemRepository.existsById(itemId)) {
+      throw new IllegalArgumentException("존재하지 않는 itemId입니다");
+    }
+
     return itemRepository.findByIdAndAvailableTrue(itemId)
       .orElseThrow(() -> new IllegalArgumentException("상품을 찾을 수 없습니다: " + itemId));
 
@@ -71,6 +75,14 @@ public class ItemServiceImpl implements ItemService {
   @Override
   @Transactional
   public boolean deleteItem(Long itemId, Long sellerId) {
+    if (!userRepository.existsById(sellerId)) {
+      throw new IllegalArgumentException("존재하지 않는 sellerId입니다");
+    }
+
+    if (!itemRepository.existsById(itemId)) {
+      throw new IllegalArgumentException("존재하지 않는 itemId입니다");
+    }
+
     int deletedCount = itemRepository.softDeleteByIdAndSeller(itemId, sellerId);
     return deletedCount > 0;
   }

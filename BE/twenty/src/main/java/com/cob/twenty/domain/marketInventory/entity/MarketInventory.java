@@ -1,17 +1,18 @@
-package com.cob.twenty.domain.item.entity;
+package com.cob.twenty.domain.marketInventory.entity;
 
+import com.cob.twenty.domain.item.entity.Item;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "user_purchased_items")
+@Table(name = "market_inventory")
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class UserPurchasedItem {
+public class MarketInventory {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;

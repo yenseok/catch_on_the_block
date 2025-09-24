@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
+@RequestMapping("/api/market/item")
 public class ItemController {
 
   private final ItemService itemService;
@@ -91,7 +92,7 @@ public class ItemController {
 
     } catch (IllegalArgumentException e) {
       return ResponseEntity.badRequest()
-          .body(ApiResponse.error("존재하지 않는 상품입니다."));
+          .body(ApiResponse.error(e.getMessage()));
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
@@ -115,7 +116,7 @@ public class ItemController {
 
     } catch (IllegalArgumentException e) {
       return ResponseEntity.badRequest()
-          .body(ApiResponse.error("존재하지 않는 상품입니다."));
+          .body(ApiResponse.error(e.getMessage()));
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()

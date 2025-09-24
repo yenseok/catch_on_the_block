@@ -1,8 +1,9 @@
-package com.cob.twenty.domain.item.service;
+package com.cob.twenty.domain.marketInventory.service;
 
-import com.cob.twenty.domain.item.dto.UserPurchasedItemResponse;
-import com.cob.twenty.domain.item.entity.UserPurchasedItem;
-import com.cob.twenty.domain.item.repository.UserPurchasedItemRepository;
+import com.cob.twenty.domain.marketInventory.dto.MarketInventoryResponse;
+import com.cob.twenty.domain.marketInventory.entity.MarketInventory;
+import com.cob.twenty.domain.marketInventory.repository.MarketInventoryRepository;
+import com.cob.twenty.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -15,22 +16,28 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class UserPurchasedItemServiceImpl implements UserPurchasedItemService{
+public class MarketInventoryServiceImpl implements MarketInventoryService{
 
-  private final UserPurchasedItemRepository userPurchasedItemRepository;
+  private final MarketInventoryRepository marketInventoryRepository;
+  private final UserRepository userRepository;
 
   @Override
-  public List<UserPurchasedItemResponse> getPurchasedItems(Long userId) {
-    return userPurchasedItemRepository.findByUserIdOrderByPurchasedAtDesc(userId)
+  public List<MarketInventoryResponse> getPurchasedItems(Long userId) {
+
+    if (!userRepository.existsById(userId)) {
+      throw new IllegalArgumentException("존재하지 않는 userId입니다.");
+    }
+
+    return marketInventoryRepository.findByUserIdOrderByPurchasedAtDesc(userId)
       .stream()
-      .map(UserPurchasedItemResponse::toDto)
+      .map(MarketInventoryResponse::toDto)
       .toList();
   }
 
   // 3D 모델 다운로드 권한 확인
   @Override
   public boolean checkDownloadPermission(Long userId, Long itemId) {
-    return userPurchasedItemRepository.existsByUserIdAndItemId(userId, itemId);
+    return marketInventoryRepository.existsByUserIdAndItemId(userId, itemId);
   }
 
   // GLB 파일 다운로드
@@ -42,7 +49,7 @@ public class UserPurchasedItemServiceImpl implements UserPurchasedItemService{
     }
 
     // 아이템 조회
-    UserPurchasedItem purchasedItem = userPurchasedItemRepository
+    MarketInventory purchasedItem = marketInventoryRepository
         .findByUserIdAndItemId(userId, itemId)
         .orElseThrow(() -> new IllegalArgumentException("구매 기록을 찾을 수 없습니다"));
 

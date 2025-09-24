@@ -1,9 +1,7 @@
 package com.cob.twenty.domain.purchase.service;
 
-import com.cob.twenty.common.animal.entity.UserAnimal;
-import com.cob.twenty.common.animal.repository.UserAnimalRepository;
-import com.cob.twenty.domain.item.entity.UserPurchasedItem;
-import com.cob.twenty.domain.item.repository.UserPurchasedItemRepository;
+import com.cob.twenty.domain.marketInventory.entity.MarketInventory;
+import com.cob.twenty.domain.marketInventory.repository.MarketInventoryRepository;
 import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
 import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
 import com.cob.twenty.domain.item.entity.Item;
@@ -29,7 +27,7 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final PurchaseRepository purchaseRepository;
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
-  private final UserPurchasedItemRepository userPurchasedItemRepository;
+  private final MarketInventoryRepository marketInventoryRepository;
 
   @Override
   @Transactional
@@ -78,7 +76,7 @@ public class PurchaseServiceImpl implements PurchaseService {
     itemRepository.save(item);
 
     // 10. 구매자에게 아이템 전송
-    UserPurchasedItem purchasedItem = UserPurchasedItem.builder()
+    MarketInventory purchasedItem = MarketInventory.builder()
       .userId(buyer.getId())
       .itemId(item.getId())
       .purchaseId(purchase.getId())
@@ -86,7 +84,7 @@ public class PurchaseServiceImpl implements PurchaseService {
       .item(item)
       .build();
 
-    userPurchasedItemRepository.save(purchasedItem);
+    marketInventoryRepository.save(purchasedItem);
 
     return PurchaseCreateResponse.toDto(purchase, item.getName(), item.getPrice());
   }
@@ -117,6 +115,10 @@ public class PurchaseServiceImpl implements PurchaseService {
 
   @Override
   public List<Purchase> getPurchasesByBuyer(Long buyerId) {
+    // buyerId 존재 여부 검증
+    if (!userRepository.existsById(buyerId)) {
+      throw new IllegalArgumentException("존재하지 않는 buyId입니다");
+    }
     return purchaseRepository.findByBuyerIdOrderByCreatedAtDesc(buyerId);
   }
 

@@ -184,49 +184,6 @@ public class InventoryService {
         return new FusionResponse(fusedFbxBase64, savedUA.getId());
     }
 
-    /** GLB 파일 업로드 및 저장 (파일 ID 반환) */
-    @Transactional
-    public String saveUploadedGlbFile(org.springframework.web.multipart.MultipartFile file, Long userId) throws IOException {
-        // 파일 검증
-        if (file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "파일이 비어있습니다.");
-        }
-
-        if (!file.getOriginalFilename().toLowerCase().endsWith(".glb")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "GLB 파일만 업로드 가능합니다.");
-        }
-
-        // 사용자별 디렉토리 생성
-        String fileId = UUID.randomUUID().toString();
-        Path uploadDir = Paths.get(storageRoot, String.valueOf(userId));
-        Files.createDirectories(uploadDir);
-
-        // 파일 저장
-        String storedFileName = fileId + "_" + file.getOriginalFilename();
-        Path filePath = uploadDir.resolve(storedFileName);
-        file.transferTo(filePath.toFile());
-
-        // DB에 메타데이터 저장
-        AnimalImage animalImage = AnimalImage.builder()
-                .storedFileName(storedFileName)
-                .filePath(filePath.toString())
-                .contentType(CONTENT_TYPE_GLB)
-                .fileSize((int) file.getSize())
-                .build();
-        AnimalImage savedImage = animalImageRepository.save(animalImage);
-
-        UserAnimal userAnimal = UserAnimal.builder()
-                .userId(userId)
-                .animalImage(savedImage)
-                .isNft(false)
-                .build();
-        userAnimalRepository.save(userAnimal);
-
-        log.info("GLB 파일 업로드 완료: fileId={}, originalName={}, size={}",
-                fileId, file.getOriginalFilename(), file.getSize());
-
-        return fileId;
-    }
 
 
 }

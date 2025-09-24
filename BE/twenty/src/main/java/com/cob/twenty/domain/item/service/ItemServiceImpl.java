@@ -34,9 +34,15 @@ public class ItemServiceImpl implements ItemService {
     User seller = userRepository.findById(item.getSellerId())
       .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 판매자입니다."));
 
-    // 백엔드에서 자동 설정하는 필수 필드들
-    item.setAvailable(true);
-    item.setSalesCount(0L);
+    Item itemToSave = Item.builder()
+      .name(item.getName())
+      .explanation(item.getExplanation())
+      .sellerId(item.getSellerId())
+      .price(item.getPrice())
+      .modelFileUrl(item.getModelFileUrl())
+      .available(true)
+      .salesCount(0L)
+      .build();
 
     return itemRepository.save(item);
   }

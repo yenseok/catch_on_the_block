@@ -301,7 +301,6 @@ public class BlockchainEventListenerService implements ApplicationRunner {
       .sellerId(seller.getId())
       .sellerAddress(sellerAddress)
       .glbFileHash(glbFileHash)
-      .imageUrl(imageUrl)
       .blockchainTxHash(txHash)
       .available(true)
       .salesCount(0L)

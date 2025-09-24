@@ -62,14 +62,11 @@ public class Item {
   @Builder.Default
   private Long salesCount = 0L;
 
-  @Column(name = "model_file_url", length = 500)
+  @Column(name = "model_file_url", length = 500, nullable = false)
   private String modelFileUrl;
 
   @Column(name = "glb_file_hash", length = 200)
   private String glbFileHash;
-
-  @Column(name = "image_url", length = 500)
-  private String imageUrl;
 
   @Column(name = "model_file_format", length = 10)
   @Builder.Default

@@ -37,7 +37,6 @@ public class ItemRegisterRequest {
         .sellerId(this.getSellerId())
         .price(this.getPrice())
         .modelFileUrl(this.getModelFileUrl())
-        .modelFileFormat("GLB")
         .build();
   }
 

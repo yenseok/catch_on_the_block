@@ -23,15 +23,4 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 
   boolean existsByBuyerIdAndItemId(Long buyerId, Long itemId);
 
-  Optional<Purchase> findByBlockchainTransactionId(Long blockchainTransactionId);
-
-  @Modifying
-  @Query("UPDATE Purchase p SET p.status = :status, p.updatedAt = CURRENT_TIMESTAMP WHERE p.blockchainTransactionId = :transactionId")
-  void updateStatusByBlockchainTransactionId(@Param("trans actionId") Long transactionId, @Param("status")
-                                               PurchaseState status);
-
-  @Modifying
-  @Query("UPDATE Purchase p SET p.completionTxHash =:txHash, p.updatedAt = CURRENT_TIMESTAMP WHERE p.blockchainTransactionId = :transactionId")
-  void updateCompletionTxHash(@Param("transactionId") Long
-                                transactionId, @Param("txHash") String txHash);
 }

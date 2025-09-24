@@ -17,7 +17,6 @@ public class ItemResponse {
   private LocalDateTime registeredAt;
   private Long salesCount;
   private String modelFileUrl;
-  private String modelFileFormat;
 
   public static ItemResponse toDto(Item item) {
     return ItemResponse.builder()
@@ -29,7 +28,6 @@ public class ItemResponse {
         .registeredAt(item.getRegisteredAt())
         .salesCount(item.getSalesCount())
         .modelFileUrl(item.getModelFileUrl())
-        .modelFileFormat(item.getModelFileFormat())
         .build();
 
   }

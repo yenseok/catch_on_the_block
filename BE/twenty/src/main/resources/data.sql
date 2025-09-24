@@ -9,10 +9,10 @@ email=VALUES(email),
 wallet_address=VALUES(wallet_address);
 
 -- 테스트용 아이템 데이터
-INSERT INTO items (id, blockchain_item_id, name, explanation, price, available, seller_id, seller_address, sales_count, registered_at, updated_at)
+INSERT INTO items (id, blockchain_item_id, name, explanation, price, available, seller_id, seller_address, sales_count, model_file_url, glb_file_hash, model_file_format, model_file_size, registered_at, updated_at)
 VALUES
-(1, 1, 'Test Item 1', 'This is a test item', 100000000000000000000, true, 1, '0x1234567890123456789012345678901234567890', 0, NOW(), NOW()),
-(2, 2, 'Test Item 2', 'Another test item', 200000000000000000000, true, 2, '0x2345678901234567890123456789012345678901', 1, NOW(), NOW())
+(1, 1, 'Vintage Chair 3D Model', '고급 빈티지 의자 3D 모델입니다. GLB 형식으로 제작되었습니다.', 100000000000000000000, true, 1, '0x1234567890123456789012345678901234567890', 0, 'https://example.com/models/vintage_chair.glb', 'hash123abc', 'GLB', 2048576, NOW(), NOW()),
+(2, 2, 'Modern Lamp 3D Model', '모던한 디자인의 램프 3D 모델입니다. 고품질 텍스처가 포함되어 있습니다.', 200000000000000000000, true, 2, '0x2345678901234567890123456789012345678901', 1, 'https://example.com/models/modern_lamp.glb', 'hash456def', 'GLB', 1572864, NOW(), NOW())
 ON DUPLICATE KEY UPDATE
 name=VALUES(name),
 explanation=VALUES(explanation),

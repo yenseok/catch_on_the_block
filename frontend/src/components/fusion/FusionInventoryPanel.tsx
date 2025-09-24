@@ -138,6 +138,7 @@ export const FusionInventoryPanel = ({
   const GlbSummonInlinePreview: React.FC<{ file: File }> = ({ file }) => {
     const mountRef = useRef<HTMLDivElement>(null);
     const url = useMemo(() => URL.createObjectURL(file), [file]);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
     useEffect(() => {
       if (!mountRef.current) return;
@@ -372,7 +373,15 @@ export const FusionInventoryPanel = ({
       };
     }, [url]);
 
-    return <div ref={mountRef} className="absolute inset-0" />;
+    return (
+      <div ref={mountRef} className="absolute inset-0">
+        {loadError && (
+          <div className="absolute bottom-2 right-2 text-[11px] text-red-300 bg-red-900/60 px-2 py-1 rounded pointer-events-none">
+            {loadError}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (

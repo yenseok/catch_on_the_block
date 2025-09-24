@@ -38,24 +38,3 @@ management:
     health:
       show-details: always
       show-components: always
-
-# Blockchain Configuration
-blockchain:
-  rpc-url: http://localhost:8545
-  gas:
-    price: 20000000000
-    limit: 6721975
-
-# Contract Addresses
-contracts:
-  token:
-    address: "0x714FdC43E2810b7e010721dD2EC9612A859C96CA"
-  inventory:
-    address: "0xBe633B3Ec7DEff64F52Ef2f5A8DE135Db4553381"
-  escrow:
-    address: "0xBB89805aa7Fc03fbC9920C1f3A3bE198dc9025A0"
-
-# Admin Configuration
-admin:
-  address: "${ADMIN_ADDRESS}"
-  private-key: "${ADMIN_PRIVATE_KEY}"

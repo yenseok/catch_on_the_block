@@ -17,7 +17,5 @@ public interface PurchaseService {
   // 구매 정보 상세 조회
   Purchase getPurchaseById(Long purchaseId);
 
-  // 구매 상태 업데이트 (블록체인 동기화)
-  Purchase updatePurchaseStatus(Long purchaseId);
 
 }

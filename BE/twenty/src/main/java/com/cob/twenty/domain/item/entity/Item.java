@@ -16,7 +16,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "items")
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -43,7 +42,6 @@ public class Item {
   @Column(name = "seller_id", nullable = false)
   private Long sellerId;
 
-
   @CreatedDate
   @Column(name = "registered_at", nullable = false, updatable = false)
   private LocalDateTime registeredAt;
@@ -58,10 +56,6 @@ public class Item {
 
   @Column(name = "model_file_url", length = 500, nullable = false)
   private String modelFileUrl;
-
-
-
-
 
   public void incrementSalesCount() {
     this.salesCount++;

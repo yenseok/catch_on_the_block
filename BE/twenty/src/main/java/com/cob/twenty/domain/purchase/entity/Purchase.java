@@ -12,7 +12,6 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "purchases")
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -30,8 +29,6 @@ public class Purchase {
   @Column(name = "buyer_id", nullable = false)
   private Long buyerId;
 
-  @Column(name = "buyer_address", nullable = false, length = 42)
-  private String buyerAddress;
 
   @Column(name = "seller_id", nullable = false)
   private Long sellerId;
@@ -39,11 +36,6 @@ public class Purchase {
 
   @Column(name = "price", precision = 65, scale = 0, nullable = false)
   private BigInteger price;
-
-  @Enumerated(EnumType.STRING)
-  @Column(name = "state", nullable = false)
-  @Builder.Default
-  private PurchaseState status = PurchaseState.PURCHASED;
 
 
   @CreatedDate
@@ -56,24 +48,5 @@ public class Purchase {
 
   @Column(name = "completed_at")
   private LocalDateTime completedAt;
-
-  public void updateStatus(PurchaseState newStatus) {
-    this.status = newStatus;
-    this.updatedAt = LocalDateTime.now();
-
-    if (newStatus == PurchaseState.COMPLETED) {
-      this.completedAt = LocalDateTime.now();
-    }
-  }
-
-
-  public boolean isCompleted() {
-    return this.status == PurchaseState.COMPLETED;
-  }
-
-  public boolean isCancelled(){
-    return this.status == PurchaseState.CANCELLED;
-  }
-
 
 }

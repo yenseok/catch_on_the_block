@@ -12,5 +12,4 @@ public class PurchaseCreateRequest {
   @NotNull(message = "구매자 ID는 필수입니다.")
   private Long buyerId;
 
-  private String buyerAddress;
 }

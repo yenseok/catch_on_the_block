@@ -12,22 +12,29 @@ import java.util.Optional;
 
 @Repository
 public interface ItemRepository extends JpaRepository<Item, Long> {
-  // 최신순 전체 조회
+
+  boolean existsById(Long id);
+
+  // 판매 가능한 아이템 조회 (등록일 기준)
   List<Item> findAllByAvailableTrueOrderByRegisteredAtDesc();
 
-  // 판매량순 전체 조회
+  // 판매 가능한 아이템 조회 (판매량 기준)
   List<Item> findAllByAvailableTrueOrderBySalesCountDesc();
 
-  // 상품 상세 조회
-  Optional<Item> findByIdAndAvailableTrue(Long id);
+  // 판매 가능한 특정 아이템 조회
+  Optional<Item> findByIdAndAvailableTrue(Long itemId);
 
-  // 판매량 증가
+  // 소프트 삭제 (판매자만 가능)
   @Modifying
-  @Query("UPDATE Item i SET i.salesCount = i.salesCount + 1 WHERE i.id = :id")
-  void incrementSalesCount(@Param("id") Long id);
+  @Query("UPDATE Item i SET i.available = false, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId AND i.sellerId = :sellerId")
+  int softDeleteByIdAndSeller(@Param("itemId") Long itemId, @Param("sellerId") Long sellerId);
 
-  // 상품 삭제 (소프트 삭제)
   @Modifying
-  @Query("UPDATE Item i SET i.available = false WHERE i.id = :id AND i.seller = :seller")
-  int softDeleteByIdAndSeller(@Param("id") Long id, @Param("seller") Long seller);
+  @Query("UPDATE Item i SET i.available = :available, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId")
+  void updateAvailable(@Param("itemId") Long itemId,
+                       @Param("available") Boolean available);
+
+  @Modifying
+  @Query("UPDATE Item i SET i.salesCount = i.salesCount + 1, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId")
+  void incrementSalesCount(@Param("itemId") Long itemId);
 }

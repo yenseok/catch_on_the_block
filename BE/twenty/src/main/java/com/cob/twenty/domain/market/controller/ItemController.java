@@ -38,7 +38,7 @@ public class ItemController {
       // Entity를 Response Dto로 변환
       ItemResponse response = ItemResponse.toDto(registeredItem);
 
-      return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 등록되었습니다,", response));
+      return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 등록되었습니다.", response));
 
     } catch (Exception e) {
       return ResponseEntity.badRequest().body(ApiResponse.error("상품 등록에 실패했습니다:" + e.getMessage()));
@@ -66,7 +66,7 @@ public class ItemController {
             .map(ItemResponse::toDto)
             .toList();
 
-        return ResponseEntity.ok(ApiResponse.success("최신순으로 상품 목록을 조회했습니다.", responses));
+        return ResponseEntity.ok(ApiResponse.success("판매량순으로 상품 목록을 조회했습니다.", responses));
       }
 
       return ResponseEntity.badRequest()

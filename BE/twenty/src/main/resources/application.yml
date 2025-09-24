@@ -49,13 +49,13 @@ blockchain:
 # Contract Addresses
 contracts:
   token:
-    address: "0x1234567890123456789012345678901234567890"
+    address: "0x714FdC43E2810b7e010721dD2EC9612A859C96CA"
   inventory:
-    address: "0x2345678901234567890123456789012345678901"
+    address: "0xBe633B3Ec7DEff64F52Ef2f5A8DE135Db4553381"
   escrow:
-    address: "0x3456789012345678901234567890123456789012"
+    address: "0xBB89805aa7Fc03fbC9920C1f3A3bE198dc9025A0"
 
 # Admin Configuration
 admin:
-  address: "0x4567890123456789012345678901234567890123"
-  private-key: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12"
+  address: "${ADMIN_ADDRESS}"
+  private-key: "${ADMIN_PRIVATE_KEY}"

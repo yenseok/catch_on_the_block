@@ -33,7 +33,7 @@ public class ItemRegisterRequest {
     return Item.builder()
         .name(this.getName())
         .explanation(this.getExplanation())
-        .seller(this.getSellerId())
+        .sellerId(this.getSellerId())
         .modelFileUrl(this.getModelFileUrl())
         .modelFileFormat(this.getModelFileFormat())
         .build();

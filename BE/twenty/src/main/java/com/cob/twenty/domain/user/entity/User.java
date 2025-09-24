@@ -36,7 +36,7 @@ public class User {
     @Column(name = "private_key_encrypted", length = 200)
     private String privateKeyEncrypted;
 
-    @Column(name = "token_balance", precision = 78, scale = 0)
+    @Column(name = "token_balance", precision = 65, scale = 0)
     @Builder.Default
     private BigInteger tokenBalance = BigInteger.ZERO;
 

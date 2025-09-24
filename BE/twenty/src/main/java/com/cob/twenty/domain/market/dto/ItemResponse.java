@@ -25,7 +25,7 @@ public class ItemResponse {
         .name(item.getName())
         .explanation(item.getExplanation())
         .available(item.getAvailable())
-        .sellerId(item.getSeller())
+        .sellerId(item.getSellerId())
         .registeredAt(item.getRegisteredAt())
         .salesCount(item.getSalesCount())
         .modelFileUrl(item.getModelFileUrl())

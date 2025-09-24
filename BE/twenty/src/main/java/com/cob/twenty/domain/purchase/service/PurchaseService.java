@@ -1,9 +1,9 @@
-package com.cob.twenty.domain.market.service;
+package com.cob.twenty.domain.purchase.service;
 
 
-import com.cob.twenty.domain.market.dto.PurchaseCreateRequest;
-import com.cob.twenty.domain.market.dto.PurchaseCreateResponse;
-import com.cob.twenty.domain.market.entity.Purchase;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
+import com.cob.twenty.domain.purchase.entity.Purchase;
 
 import java.util.List;
 
@@ -13,9 +13,6 @@ public interface PurchaseService {
 
   // 구매자별 구매 내역 조회 (인벤토리)
   List<Purchase> getPurchasesByBuyer(Long buyerId);
-
-  // 판매자별 판매 내역 조회
-  List<Purchase> getSalesBySeller(Long sellerId);
 
   // 구매 정보 상세 조회
   Purchase getPurchaseById(Long purchaseId);

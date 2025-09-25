@@ -3,6 +3,7 @@ package com.cob.twenty.domain.marketInventory.controller;
 import com.cob.twenty.common.response.ApiResponse;
 import com.cob.twenty.domain.marketInventory.dto.MarketInventoryResponse;
 import com.cob.twenty.domain.marketInventory.service.MarketInventoryService;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -25,9 +26,14 @@ public class MarketInventoryController {
   private final MarketInventoryService marketInventoryService;
 
   // 구매한 아이템 목록 조회
-  @GetMapping("/{userId}")
-  public ResponseEntity<ApiResponse<List<MarketInventoryResponse>>> getPurchasedItems(@PathVariable Long userId) {
+  @GetMapping
+  public ResponseEntity<ApiResponse<List<MarketInventoryResponse>>> getPurchasedItems(HttpSession session) {
     try {
+      Long userId = (Long) session.getAttribute("userId");
+
+      if(userId == null){
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("로그인이 필요합니다."));
+      }
 
       List<MarketInventoryResponse> items = marketInventoryService.getPurchasedItems(userId);
 
@@ -38,9 +44,14 @@ public class MarketInventoryController {
   }
 
   // 다운로드
-  @GetMapping("/download/{userId}/{itemId}")
-  public ResponseEntity<Resource> downloadModel(@PathVariable Long userId, @PathVariable Long itemId) {
+  @GetMapping("/download/{itemId}")
+  public ResponseEntity<Resource> downloadModel(HttpSession session, @PathVariable Long itemId) {
     try {
+      Long userId = (Long) session.getAttribute("userId");
+
+      if(userId == null){
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+      }
       if (!marketInventoryService.checkDownloadPermission(userId, itemId)) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
       }

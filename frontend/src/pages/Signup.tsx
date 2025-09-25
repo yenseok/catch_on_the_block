@@ -2,13 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Header from "../components/common/Header";
-import { mockSignup } from "../utils/mockAuth";
-
-declare global {
-  interface Window {
-    ethereum?: any;
-  }
-}
+import { authApi } from "../api/authApi";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -18,34 +12,7 @@ export default function Signup() {
     password: "",
     confirmPassword: "",
   });
-  const [walletAddress, setWalletAddress] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
-  const [step, setStep] = useState<"wallet" | "form">("wallet");
-
-  const connectWallet = async () => {
-    if (!window.ethereum) {
-      alert("Please install MetaMask!");
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-
-      const accounts = await window.ethereum.request({
-        method: "eth_requestAccounts",
-      });
-
-      const address = accounts[0];
-      setWalletAddress(address);
-      setStep("form");
-
-    } catch (error) {
-      console.error("MetaMask connection failed:", error);
-      alert("Failed to connect MetaMask");
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,20 +22,15 @@ export default function Signup() {
       return;
     }
 
-    if (!walletAddress) {
-      alert("Please connect MetaMask first!");
-      return;
-    }
-
     setIsLoading(true);
 
     try {
-      const result = await mockSignup({
-        username: formData.username,
-        email: formData.email,
-        password: formData.password,
-        walletAddress,
-      });
+      const result = await authApi.signup(
+        formData.username,
+        formData.email,
+        formData.password,
+        "" // walletAddress는 빈 문자열로 전송
+      );
 
       if (result.success) {
         alert("✅ Account created successfully!");
@@ -133,93 +95,16 @@ export default function Signup() {
               animate={{ rotateY: 360 }}
               transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
             >
-              <div className="text-6xl text-cyan-400 mb-4">
-                {step === "wallet" ? "🦊" : "🔐"}
-              </div>
+              <div className="text-6xl text-cyan-400 mb-4">🔐</div>
               <h2 className="text-cyan-400 font-mono text-xl font-bold">
-                {step === "wallet" ? "CONNECT WALLET" : "NEW ACCOUNT REGISTRATION"}
+                NEW ACCOUNT REGISTRATION
               </h2>
               <div className="text-cyan-300/60 font-mono text-sm mt-2">
-                {step === "wallet"
-                  ? "Connect MetaMask to continue"
-                  : "Initialize security credentials"}
+                Initialize security credentials
               </div>
             </motion.div>
 
-            {/* Step 1: MetaMask 연결 */}
-            {step === "wallet" && (
-              <div className="space-y-6">
-                <motion.button
-                  type="button"
-                  onClick={connectWallet}
-                  disabled={isLoading}
-                  className="w-full bg-orange-600/20 border border-orange-400/60 hover:border-orange-400 hover:bg-orange-600/30 rounded-lg py-4 text-orange-400 font-mono font-bold transition-all duration-300 relative overflow-hidden group disabled:opacity-50 disabled:cursor-not-allowed"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  {isLoading ? (
-                    <div className="flex items-center justify-center space-x-2">
-                      <motion.div
-                        className="w-4 h-4 border-2 border-orange-400 border-t-transparent rounded-full"
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                      />
-                      <span>CONNECTING...</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center space-x-3">
-                      <span className="text-2xl">🦊</span>
-                      <span>CONNECT METAMASK</span>
-                    </div>
-                  )}
-                  <motion.div
-                    className="absolute inset-0 bg-orange-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                </motion.button>
-
-                <div className="text-center">
-                  <p className="text-cyan-300/60 font-mono text-sm">
-                    Don't have MetaMask?
-                  </p>
-                  <a
-                    href="https://metamask.io/download/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-cyan-400 font-mono text-sm underline hover:text-cyan-300 transition-colors"
-                  >
-                    Install MetaMask
-                  </a>
-                </div>
-
-                <motion.button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="w-full bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg py-3 text-emerald-400 font-mono font-bold transition-all duration-300 relative overflow-hidden group"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  BACK TO LOGIN
-                  <motion.div
-                    className="absolute inset-0 bg-emerald-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
-                </motion.button>
-              </div>
-            )}
-
-            {/* Step 2: 회원 정보 입력 */}
-            {step === "form" && (
-              <>
-                {/* 연결된 지갑 주소 표시 */}
-                <div className="mb-6 p-4 bg-emerald-600/10 border border-emerald-400/30 rounded-lg">
-                  <div className="text-emerald-300/60 font-mono text-xs mb-1">
-                    CONNECTED WALLET
-                  </div>
-                  <div className="text-emerald-400 font-mono text-sm break-all">
-                    {walletAddress}
-                  </div>
-                </div>
-
-                <form onSubmit={handleSignup} className="space-y-5">
+            <form onSubmit={handleSignup} className="space-y-5">
               {/* 사용자명 입력 */}
               <div>
                 <label className="block text-cyan-400 font-mono text-sm mb-2">
@@ -347,8 +232,6 @@ export default function Signup() {
                 </motion.button>
               </div>
             </form>
-          </>
-        )}
 
             {/* 하단 보안 정보 */}
             <div className="mt-8 pt-6 border-t border-cyan-400/20">

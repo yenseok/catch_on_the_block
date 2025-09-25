@@ -27,6 +27,7 @@ bin/
 /uploads/
 /mysql/
 /redis/
+**/mysql/
 NUL
 
 # ===== FRONTEND (Node.js/React/Vite) =====

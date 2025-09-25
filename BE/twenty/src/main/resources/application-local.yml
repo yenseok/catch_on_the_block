@@ -3,6 +3,9 @@ spring:
     activate:
       on-profile: local
 
+  web3j:
+    client-address: http://localhost:8545
+
   datasource:
     url: jdbc:mysql://localhost:${MYSQL_HOST_PORT:3306}/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}
@@ -11,7 +14,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create-drop
     properties:
       hibernate:
         format_sql: true
@@ -19,6 +22,10 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: true
 
+#  sql:
+#    init:
+#      mode: always
+#      data-locations: classpath:data.sql
 
 storage:
   root: ${STORAGE_ROOT:./storage}

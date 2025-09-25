@@ -30,6 +30,9 @@ public class User {
     @Column(name = "email", unique = true, nullable = false, length = 100)
     private String email;
 
+    @Column(name = "password", nullable = false, length = 255)
+    private String password;
+
     @Column(name = "wallet_address", unique = true, length = 42)
     private String walletAddress;
 

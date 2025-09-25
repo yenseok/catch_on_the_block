@@ -45,7 +45,7 @@ public class PurchaseServiceImpl implements PurchaseService {
 
     // 4. 아이템 구매 가능 여부 확인
     if (!item.getAvailable()) {
-      throw new IllegalArgumentException("판매 완료된 아이템입니다");
+      throw new IllegalArgumentException("삭제된 아이템입니다.");
     }
 
     // 5. 중복 구매 확인

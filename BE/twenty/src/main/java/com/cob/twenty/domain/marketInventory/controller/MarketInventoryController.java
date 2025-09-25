@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.FileNotFoundException;
 import java.util.List;
 
 @RestController
@@ -25,22 +26,22 @@ public class MarketInventoryController {
 
   // 구매한 아이템 목록 조회
   @GetMapping("/{userId}")
-  public ResponseEntity<ApiResponse<List<MarketInventoryResponse>>> getPurchasedItems(@PathVariable Long userId){
+  public ResponseEntity<ApiResponse<List<MarketInventoryResponse>>> getPurchasedItems(@PathVariable Long userId) {
     try {
 
-    List<MarketInventoryResponse> items = marketInventoryService.getPurchasedItems(userId);
+      List<MarketInventoryResponse> items = marketInventoryService.getPurchasedItems(userId);
 
-    return ResponseEntity.ok(ApiResponse.success("구매한 아이템 목록 조회 성공", items));
-    }catch (Exception e) {
+      return ResponseEntity.ok(ApiResponse.success("구매한 아이템 목록 조회 성공", items));
+    } catch (Exception e) {
       return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
     }
   }
 
   // 다운로드
   @GetMapping("/download/{userId}/{itemId}")
-  public ResponseEntity<Resource> downloadModel(@PathVariable Long userId, @PathVariable Long itemId){
+  public ResponseEntity<Resource> downloadModel(@PathVariable Long userId, @PathVariable Long itemId) {
     try {
-      if(!marketInventoryService.checkDownloadPermission(userId, itemId)){
+      if (!marketInventoryService.checkDownloadPermission(userId, itemId)) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
       }
 
@@ -48,10 +49,14 @@ public class MarketInventoryController {
       Resource resource = marketInventoryService.downloadGLBFile(userId, itemId);
 
       return ResponseEntity.ok()
-          .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"model.glb\"")
-          .contentType(MediaType.parseMediaType("model/gltf-binary"))
-          .body(resource);
+        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"model.glb\"")
+        .contentType(MediaType.parseMediaType("model/gltf-binary"))
+        .body(resource);
 
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest().build();
+    } catch (FileNotFoundException e) {
+      return ResponseEntity.notFound().build();
     } catch (Exception e) {
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }

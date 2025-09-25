@@ -6,7 +6,7 @@ import { GLBViewer } from "../utils/GLBViewer";
 import FusionBanner from "../components/home/FusionBanner";
 // import { itemApi } from "../api/itemApi";
 import { fetchAssets } from "../utils/mockAssets";
-import { purchaseApi } from "../api/PurchaseApi";
+import { purchaseApi } from "../api/purchaseApi";
 
 // API 응답 인터페이스
 interface ItemListResponse {
@@ -68,15 +68,17 @@ export default function Home() {
       const mockAssets = await fetchAssets(category, minPrice, maxPrice);
 
       // 목업 데이터를 Asset 인터페이스로 변환
-      return mockAssets.map((mockAsset): Asset => ({
-        id: mockAsset.id,
-        name: mockAsset.name,
-        price: mockAsset.price.toString(),
-        sellerName: mockAsset.creator,
-        salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
-        modelFileUrl: mockAsset.glbPath,
-        registeredAt: mockAsset.createdAt.toISOString(),
-      }));
+      return mockAssets.map(
+        (mockAsset): Asset => ({
+          id: mockAsset.id,
+          name: mockAsset.name,
+          price: mockAsset.price.toString(),
+          sellerName: mockAsset.creator,
+          salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
+          modelFileUrl: mockAsset.glbPath,
+          registeredAt: mockAsset.createdAt.toISOString(),
+        })
+      );
 
       // 실제 API 호출 (주석 처리)
       // const response = await itemApi.getAllItem(sortBy);

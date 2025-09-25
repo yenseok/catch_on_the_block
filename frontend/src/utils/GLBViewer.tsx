@@ -132,6 +132,16 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   // console.log("GLBViewer - Mounted:", mounted);
   // console.log("GLBViewer - Container dimensions:", { width, height });
 
+  if (!normalizedGlbUrl) {
+    return (
+      <div style={{ width, height, position: "relative", zIndex: 1 }}>
+        <div className="flex items-center justify-center h-full text-gray-500">
+          No 3D model available
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ width, height, position: "relative", zIndex: 1 }}>
       {mounted ? (

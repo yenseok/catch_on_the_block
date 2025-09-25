@@ -17,7 +17,7 @@ export const itemApi = {
 
       return response.data;
     } catch (error) {
-      console.error("❌ 상품 등록 요청청 Error:", error);
+      console.error("❌ 상품 등록 요청 Error:", error);
     }
   },
 

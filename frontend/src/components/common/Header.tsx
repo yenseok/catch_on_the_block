@@ -3,7 +3,11 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { getCurrentUser, mockLogout } from "../../utils/mockAuth";
 
-export default function Header() {
+interface HeaderProps {
+  onGoHome?: () => void;
+}
+
+export default function Header({ onGoHome }: HeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
@@ -69,16 +73,12 @@ export default function Header() {
             <div className="text-emerald-400 font-mono text-sm font-bold tracking-wider">
               GENESIS
             </div>
-            <div className="text-emerald-300/60 font-mono text-xs">
-              SYSTEM
-            </div>
+            <div className="text-emerald-300/60 font-mono text-xs">SYSTEM</div>
           </div>
         </motion.div>
 
         {/* 중앙 섹션 */}
         <div className="flex-1 h-full bg-slate-600/60 backdrop-blur-sm flex items-center justify-between px-8">
-          
-
           {/* 중앙 검색창 */}
           <div className="flex-1 max-w-md mx-6">
             <div className="relative">
@@ -115,11 +115,6 @@ export default function Header() {
 
           {/* 우측 네비게이션 */}
           <div className="flex items-center space-x-6">
-           
-
-   
-           
-
             {/* 에셋 만들기 버튼 */}
             <motion.button
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
@@ -129,7 +124,19 @@ export default function Header() {
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
-                에셋 만들기
+                MAKE ASSET
+              </span>
+            </motion.button>
+            {/* 마이페이지 버튼 */}
+            <motion.button
+              className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => navigate("/mypage")}
+            >
+              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
+                MYPAGE
               </span>
             </motion.button>
           </div>
@@ -155,7 +162,8 @@ export default function Header() {
                 {currentUser.username}
               </div>
               <div className="text-emerald-300/60 font-mono text-xs truncate max-w-[200px]">
-                {currentUser.walletAddress.slice(0, 6)}...{currentUser.walletAddress.slice(-4)}
+                {currentUser.walletAddress.slice(0, 6)}...
+                {currentUser.walletAddress.slice(-4)}
               </div>
             </div>
 
@@ -192,9 +200,7 @@ export default function Header() {
               <div className="text-cyan-400 font-mono text-sm font-bold tracking-wider">
                 ACCESS
               </div>
-              <div className="text-cyan-300/60 font-mono text-xs">
-                CONTROL
-              </div>
+              <div className="text-cyan-300/60 font-mono text-xs">CONTROL</div>
             </div>
           </motion.div>
         )}
@@ -205,13 +211,13 @@ export default function Header() {
         className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-emerald-400/0 via-emerald-400 to-emerald-400/0"
         animate={{
           x: ["-100%", "100%"],
-          opacity: [0, 1, 0]
+          opacity: [0, 1, 0],
         }}
         transition={{
           duration: 3,
           repeat: Infinity,
           ease: "easeInOut",
-          repeatDelay: 2
+          repeatDelay: 2,
         }}
         style={{ width: "200px" }}
       />

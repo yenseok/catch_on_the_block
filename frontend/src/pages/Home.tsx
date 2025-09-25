@@ -4,7 +4,9 @@ import { useNavigate } from "react-router-dom";
 import Header from "../components/common/Header";
 import { GLBViewer } from "../utils/GLBViewer";
 import FusionBanner from "../components/home/FusionBanner";
-import { itemApi } from "../api/itemApi";
+// import { itemApi } from "../api/itemApi";
+import { fetchAssets } from "../utils/mockAssets";
+import { purchaseApi } from "../api/PurchaseApi";
 
 // API 응답 인터페이스
 interface ItemListResponse {
@@ -61,14 +63,29 @@ export default function Home() {
     sortBy: "latest" | "sales" = "latest"
   ): Promise<Asset[]> => {
     try {
-      const response = await itemApi.getAllItem(sortBy);
+      // 목업 데이터 사용
+      const category = selectedCategory === "HOT" ? "HOT" : "NEW";
+      const mockAssets = await fetchAssets(category, minPrice, maxPrice);
 
-      if (response.result && Array.isArray(response.result)) {
-        return response.result.map(transformApiToAsset);
-      } else {
-        console.warn("Invalid API response:", response);
-        return [];
-      }
+      // 목업 데이터를 Asset 인터페이스로 변환
+      return mockAssets.map((mockAsset): Asset => ({
+        id: mockAsset.id,
+        name: mockAsset.name,
+        price: mockAsset.price.toString(),
+        sellerName: mockAsset.creator,
+        salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
+        modelFileUrl: mockAsset.glbPath,
+        registeredAt: mockAsset.createdAt.toISOString(),
+      }));
+
+      // 실제 API 호출 (주석 처리)
+      // const response = await itemApi.getAllItem(sortBy);
+      // if (response.result && Array.isArray(response.result)) {
+      //   return response.result.map(transformApiToAsset);
+      // } else {
+      //   console.warn("Invalid API response:", response);
+      //   return [];
+      // }
     } catch (error) {
       console.error("fetchItemFromApi 함수에서 에러 발생", error);
       return [];
@@ -77,7 +94,7 @@ export default function Home() {
 
   useEffect(() => {
     loadAssets();
-  }, [selectedCategory]);
+  }, [selectedCategory, minPrice, maxPrice]);
 
   const loadAssets = async () => {
     try {
@@ -93,6 +110,22 @@ export default function Home() {
       setAssets([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handlePurchase = async (itemId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const data = await purchaseApi.purchaseItem(itemId);
+
+      console.log("Data입니다.", data);
+
+      if (data.success) {
+        alert("구매가 완료되었습니다.");
+      }
+    } catch (error) {
+      console.error("구매 실패:", error);
+      alert("구매에 실패했습니다.");
     }
   };
 
@@ -296,6 +329,7 @@ export default function Home() {
                           {asset.price} CTB
                         </span>
                         <motion.button
+                          onClick={(e) => handlePurchase(asset.id, e)}
                           className="px-4 py-2 bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg text-emerald-400 font-mono text-sm transition-all duration-300"
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}

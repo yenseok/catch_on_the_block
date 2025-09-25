@@ -106,6 +106,10 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   const [mounted, setMounted] = useState(false);
 
   const normalizedGlbUrl = useMemo(() => {
+    if (!glbUrl || typeof glbUrl !== "string") {
+      return null;
+    }
+
     // 이미 절대 경로로 시작하는 경우 그대로 사용
     if (glbUrl.startsWith("/") || glbUrl.startsWith("http")) {
       return glbUrl;

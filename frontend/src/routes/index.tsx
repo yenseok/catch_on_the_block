@@ -5,6 +5,7 @@ import Signup from "../pages/Signup.tsx";
 import Fusion from "../pages/Fusion.tsx";
 import ItemRegisterPage from "./../pages/market/ItemRegisterPage";
 import ItemDetailPage from "../pages/market/ItemDetailPage.tsx";
+import MyPage from "./../pages/Mypage";
 
 export const router = createBrowserRouter([
   {
@@ -30,5 +31,9 @@ export const router = createBrowserRouter([
   {
     path: "/market/item/:id",
     element: <ItemDetailPage></ItemDetailPage>,
+  },
+  {
+    path: "/myPage",
+    element: <MyPage></MyPage>,
   },
 ]);

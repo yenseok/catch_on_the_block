@@ -2,6 +2,13 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import Header from "../components/common/Header";
+import { mockLogin, mockMetaMaskLogin } from "../utils/mockAuth";
+
+declare global {
+  interface Window {
+    ethereum?: any;
+  }
+}
 
 export default function Login() {
   const navigate = useNavigate();
@@ -13,11 +20,49 @@ export default function Login() {
     e.preventDefault();
     setIsLoading(true);
 
-    // 로그인 로직 구현
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const result = await mockLogin({ username, password });
 
-    setIsLoading(false);
-    navigate("/");
+      if (result.success) {
+        alert(`✅ Welcome, ${result.user?.username}!`);
+        navigate("/");
+      } else {
+        alert(`❌ ${result.message}`);
+      }
+    } catch (error) {
+      alert("❌ Login failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleMetaMaskLogin = async () => {
+    if (!window.ethereum) {
+      alert("Please install MetaMask!");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+
+      const accounts = await window.ethereum.request({
+        method: "eth_requestAccounts",
+      });
+
+      const walletAddress = accounts[0];
+      const result = await mockMetaMaskLogin(walletAddress);
+
+      if (result.success) {
+        alert(`✅ Welcome, ${result.user?.username}!`);
+        navigate("/");
+      } else {
+        alert(`❌ ${result.message}`);
+      }
+    } catch (error) {
+      alert("❌ MetaMask login failed.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -140,6 +185,22 @@ export default function Login() {
                 />
               </motion.button>
             </form>
+
+            {/* 회원가입 버튼 */}
+            <div className="mt-6">
+              <motion.button
+                type="button"
+                onClick={() => navigate("/signup")}
+                className="w-full bg-cyan-600/20 border border-cyan-400/60 hover:border-cyan-400 hover:bg-cyan-600/30 rounded-lg py-3 text-cyan-400 font-mono font-bold transition-all duration-300 relative overflow-hidden group"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                CREATE NEW ACCOUNT
+                <motion.div
+                  className="absolute inset-0 bg-cyan-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                />
+              </motion.button>
+            </div>
 
             {/* 하단 보안 정보 */}
             <div className="mt-8 pt-6 border-t border-emerald-400/20">

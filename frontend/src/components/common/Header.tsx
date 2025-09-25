@@ -1,11 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
+import { getCurrentUser, mockLogout } from "../../utils/mockAuth";
 
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    const user = getCurrentUser();
+    setCurrentUser(user);
+  }, [location.pathname]);
 
   const getStatusText = () => {
     switch (location.pathname) {
@@ -129,28 +136,68 @@ export default function Header() {
         </div>
 
         {/* 오른쪽 섹션 */}
-        <motion.div
-          className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          onClick={() => navigate("/login")}
-          whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="text-center">
-            <motion.div
-              className="text-cyan-400 text-2xl mb-1"
-              animate={{ rotateY: [0, 360] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+        {currentUser ? (
+          // 로그인 상태
+          <motion.div
+            className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center group relative"
+            whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="text-center">
+              <motion.div
+                className="text-emerald-400 text-2xl mb-1"
+                animate={{ scale: [1, 1.1, 1] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                👤
+              </motion.div>
+              <div className="text-emerald-400 font-mono text-sm font-bold tracking-wider">
+                {currentUser.username}
+              </div>
+              <div className="text-emerald-300/60 font-mono text-xs truncate max-w-[200px]">
+                {currentUser.walletAddress.slice(0, 6)}...{currentUser.walletAddress.slice(-4)}
+              </div>
+            </div>
+
+            {/* 로그아웃 버튼 */}
+            <motion.button
+              onClick={() => {
+                mockLogout();
+                setCurrentUser(null);
+                navigate("/login");
+              }}
+              className="absolute top-2 right-2 text-red-400/60 hover:text-red-400 transition-colors text-xs"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
             >
-              🔐
-            </motion.div>
-            <div className="text-cyan-400 font-mono text-sm font-bold tracking-wider">
-              ACCESS
+              ✕
+            </motion.button>
+          </motion.div>
+        ) : (
+          // 로그인 안된 상태
+          <motion.div
+            className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
+            onClick={() => navigate("/login")}
+            whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="text-center">
+              <motion.div
+                className="text-cyan-400 text-2xl mb-1"
+                animate={{ rotateY: [0, 360] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+              >
+                🔐
+              </motion.div>
+              <div className="text-cyan-400 font-mono text-sm font-bold tracking-wider">
+                ACCESS
+              </div>
+              <div className="text-cyan-300/60 font-mono text-xs">
+                CONTROL
+              </div>
             </div>
-            <div className="text-cyan-300/60 font-mono text-xs">
-              CONTROL
-            </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        )}
       </div>
 
       {/* 하단 스캔 라인 */}

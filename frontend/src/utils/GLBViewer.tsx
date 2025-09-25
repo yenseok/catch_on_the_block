@@ -60,9 +60,10 @@ const CanvasResizer = () => {
 
 interface GLBModelProps {
   glbUrl: string;
+  autoRotate?: boolean;
 }
 
-const GLBModel: React.FC<GLBModelProps> = ({ glbUrl }) => {
+const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
   console.log("GLBModel - Attempting to load:", glbUrl);
 
   const { scene } = useGLTF(glbUrl);
@@ -71,7 +72,7 @@ const GLBModel: React.FC<GLBModelProps> = ({ glbUrl }) => {
   console.log("GLBModel - scene loaded:", scene);
 
   useFrame((_, delta) => {
-    if (meshRef.current) {
+    if (meshRef.current && autoRotate) {
       meshRef.current.rotation.y += delta * 0.8;
     }
   });
@@ -93,12 +94,14 @@ interface GLBViewerProps {
   height?: string;
   cameraDistance?: number;
   modelScale?: number;
+  autoRotate?: boolean;
 }
 
 export const GLBViewer: React.FC<GLBViewerProps> = ({
   glbUrl,
   width,
   height,
+  autoRotate = false,
 }) => {
   const [mounted, setMounted] = useState(false);
 
@@ -139,7 +142,7 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
 
           <GLBErrorBoundary fallback={null}>
             <Suspense fallback={null}>
-              <GLBModel glbUrl={normalizedGlbUrl} />
+              <GLBModel glbUrl={normalizedGlbUrl} autoRotate={autoRotate} />
             </Suspense>
           </GLBErrorBoundary>
         </Canvas>

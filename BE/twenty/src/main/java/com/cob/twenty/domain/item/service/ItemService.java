@@ -20,4 +20,7 @@ public interface ItemService {
 
   // 판매량 증가 (구매 시 호출)
   void incrementSalesCount(Long itemId);
+
+  // 판매자 이름 조회
+  String getSellerName(Long sellerId);
 }

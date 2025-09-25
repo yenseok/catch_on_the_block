@@ -2,7 +2,6 @@ package com.cob.twenty.domain.purchase.service;
 
 import com.cob.twenty.domain.marketInventory.entity.MarketInventory;
 import com.cob.twenty.domain.marketInventory.repository.MarketInventoryRepository;
-import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
 import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
 import com.cob.twenty.domain.item.entity.Item;
 import com.cob.twenty.domain.purchase.entity.Purchase;
@@ -31,16 +30,16 @@ public class PurchaseServiceImpl implements PurchaseService {
 
   @Override
   @Transactional
-  public PurchaseCreateResponse createPurchase(PurchaseCreateRequest request) {
+  public PurchaseCreateResponse createPurchase(Long itemId, Long buyerId) {
     // 1. 기본 검증
-    validatePurchaseRequest(request);
+    validatePurchaseRequest(itemId, buyerId);
 
     // 2. 아이템 조회
-    Item item = itemRepository.findById(request.getItemId())
+    Item item = itemRepository.findById(itemId)
       .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
     // 3. 구매자 조회
-    User buyer = userRepository.findById(request.getBuyerId())
+    User buyer = userRepository.findById(buyerId)
       .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 구매자입니다"));
 
     // 4. 아이템 구매 가능 여부 확인
@@ -90,11 +89,11 @@ public class PurchaseServiceImpl implements PurchaseService {
   }
 
   // 아이템 및 구매자가 존재하는지 검증
-  private void validatePurchaseRequest(PurchaseCreateRequest request) {
-    if (request.getItemId() == null) {
+  private void validatePurchaseRequest(Long itemId, Long buyerId) {
+    if (itemId == null) {
       throw new IllegalArgumentException("아이템 ID는 필수입니다");
     }
-    if (request.getBuyerId() == null) {
+    if (buyerId == null) {
       throw new IllegalArgumentException("구매자 ID는 필수입니다");
     }
   }

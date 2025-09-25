@@ -17,7 +17,7 @@ class GLBErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("GLB Error Boundary caught an error:", error, errorInfo);
+    // console.error("GLB Error Boundary caught an error:", error, errorInfo);
   }
 
   render() {
@@ -64,12 +64,12 @@ interface GLBModelProps {
 }
 
 const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
-  console.log("GLBModel - Attempting to load:", glbUrl);
+  // console.log("GLBModel - Attempting to load:", glbUrl);
 
   const { scene } = useGLTF(glbUrl);
   const meshRef = useRef<THREE.Group>(null);
 
-  console.log("GLBModel - scene loaded:", scene);
+  // console.log("GLBModel - scene loaded:", scene);
 
   useFrame((_, delta) => {
     if (meshRef.current && autoRotate) {
@@ -123,10 +123,10 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
     return () => clearTimeout(timer);
   }, []);
 
-  console.log("GLBViewer - Original URL:", glbUrl);
-  console.log("GLBViewer - Normalized URL:", normalizedGlbUrl);
-  console.log("GLBViewer - Mounted:", mounted);
-  console.log("GLBViewer - Container dimensions:", { width, height });
+  // console.log("GLBViewer - Original URL:", glbUrl);
+  // console.log("GLBViewer - Normalized URL:", normalizedGlbUrl);
+  // console.log("GLBViewer - Mounted:", mounted);
+  // console.log("GLBViewer - Container dimensions:", { width, height });
 
   return (
     <div style={{ width, height, position: "relative", zIndex: 1 }}>

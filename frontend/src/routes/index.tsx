@@ -3,9 +3,10 @@ import Home from "../pages/Home.tsx";
 import Login from "../pages/Login.tsx";
 import Signup from "../pages/Signup.tsx";
 import Fusion from "../pages/Fusion.tsx";
+import ItemRegisterPage from "./../pages/market/ItemRegisterPage";
+import ItemDetailPage from "../pages/market/ItemDetailPage.tsx";
 
 export const router = createBrowserRouter([
-
   {
     path: "/",
     element: <Home />,
@@ -21,5 +22,13 @@ export const router = createBrowserRouter([
   {
     path: "/Fusion",
     element: <Fusion />,
-  }
+  },
+  {
+    path: "/market/register",
+    element: <ItemRegisterPage></ItemRegisterPage>,
+  },
+  {
+    path: "/market/item/:id",
+    element: <ItemDetailPage></ItemDetailPage>,
+  },
 ]);

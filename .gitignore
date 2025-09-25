@@ -31,6 +31,7 @@ bin/
 *.err
 *.log
 /redis/
+**/mysql/
 NUL
 
 # ===== FRONTEND (Node.js/React/Vite) =====

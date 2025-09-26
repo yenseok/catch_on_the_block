@@ -1,0 +1,15 @@
+Generate a high-quality, photorealistic image based on the provided 3D model and reference images.
+
+Requirements:
+- Style: Photorealistic with professional lighting
+- Quality: Ultra-high resolution suitable for 3D texture mapping
+- Color: Maintain color harmony with the reference images
+- Composition: Focus on key features that enhance the 3D model
+- Lighting: Natural, well-balanced lighting that brings out model details
+
+Please create an image that captures the essence of the provided reference images while being suitable for application to the 3D model. The generated image should enhance the visual appeal and realism of the final 3D asset.
+
+Additional parameters:
+- Resolution: Minimum 1024x1024
+- Format: RGB color space
+- Enhancement: Apply subtle post-processing for optimal 3D texture quality

@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     HUGGINGFACE_TOKEN: Optional[str] = None
     AI_MODEL_URL: str = "http://localhost:8001"
 
+    # New pipeline services
+    GMS_API_URL: str = "http://localhost:8002"
+    GMS_API_KEY: Optional[str] = None
+    PAINTING_MODEL_URL: str = "http://localhost:8003"
+    BLENDER_API_URL: str = "http://localhost:8004"
+
     # Session settings
     SESSION_EXPIRE_HOURS: int = 2
 

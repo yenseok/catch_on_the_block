@@ -228,6 +228,7 @@ public class FusionWorkerService {
 
     private void processImageTo3dConversion(FusionJobRequest job, String jobId) {
         try {
+            // 기존 엔드포인트 호출 (내부적으로 저장 기능 포함됨)
             AiFusionRequest aiRequest = new AiFusionRequest(job.getImageData1(), job.getImageData2());
 
             AiImageTo3dResponse aiResponse = fastapiWebClient.post()
@@ -258,6 +259,7 @@ public class FusionWorkerService {
 
     private void processKeypointFusion(FusionJobRequest job, String jobId) {
         try {
+            // 기존 엔드포인트 호출 (내부적으로 전체 파이프라인 실행됨)
             AiKeypointFusionRequest aiRequest = new AiKeypointFusionRequest(
                 job.getGlbData1(),
                 job.getKeypoints1Json(),

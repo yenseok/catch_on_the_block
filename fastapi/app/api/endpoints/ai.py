@@ -4,12 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from app.models.dto import AiFusionRequest, AiImageTo3dResponse, Ai3dFusionRequest, AiFusionResponse
-from app.models.dto_extended import (
-    ImageTo3dWithStorageRequest,
-    FinalPipelineRequest,
-    PipelineStatusResponse
-)
+from app.models.dto import AiFusionRequest, AiImageTo3dResponse, Ai3dFusionRequest, AiFusionResponse, PipelineStatusResponse
 from app.services.huggingface_client import huggingface_client
 from app.services.ai_model_client import ai_model_client
 from app.services.gms_client import gms_client
@@ -93,39 +88,6 @@ async def convert_image_to_3d(request: AiFusionRequest):
         raise HTTPException(status_code=500, detail=f"Image to 3D conversion failed: {str(e)}")
 
 
-# 새로운 저장 기능이 포함된 엔드포인트 (기존과 동일한 기능이지만 jobId를 명시적으로 받음)
-@router.post("/image-to-3d-with-storage", response_model=AiImageTo3dResponse)
-async def convert_image_to_3d_with_storage(request: ImageTo3dWithStorageRequest):
-    """
-    2D 이미지를 3D로 변환하고 임시 저장 (jobId 명시적 전달)
-    """
-    try:
-        job_id = request.jobId
-
-        # 2D 이미지 데이터 검증
-        if not request.imageData1 or not request.imageData2:
-            raise HTTPException(status_code=400, detail="imageData1 and imageData2 are required")
-
-        # 2D 이미지를 임시 저장소에 저장
-        temp_manager.save_image(job_id, request.imageData1, "image1.jpg")
-        temp_manager.save_image(job_id, request.imageData2, "image2.jpg")
-        logger.info(f"Saved 2D images for job {job_id}")
-
-        # HuggingFace를 통해 2D -> 3D 변환
-        conversion_result = await huggingface_client.convert_2d_to_3d(
-            request.imageData1,
-            request.imageData2
-        )
-
-        # 응답 반환 (기존 형식 유지)
-        return AiImageTo3dResponse(
-            glb1Base64=conversion_result["glb1_base64"],
-            glb2Base64=conversion_result["glb2_base64"]
-        )
-
-    except Exception as e:
-        logger.error(f"Image to 3D conversion with storage failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Image to 3D conversion failed: {str(e)}")
 
 
 @router.post("/fusion", response_model=AiFusionResponse)
@@ -222,84 +184,6 @@ async def fuse_3d_models(request: Ai3dFusionRequest, background_tasks: Backgroun
         raise HTTPException(status_code=500, detail=f"3D model fusion failed: {str(e)}")
 
 
-# 새로운 전체 파이프라인 엔드포인트 (jobId 명시적 전달)
-@router.post("/final-pipeline", response_model=AiFusionResponse)
-async def execute_final_pipeline(request: FinalPipelineRequest, background_tasks: BackgroundTasks):
-    """
-    최종 파이프라인 실행 (jobId 명시적 전달)
-    """
-    job_id = request.jobId
-
-    try:
-        # 파이프라인 상태 초기화
-        await update_pipeline_status(job_id, "PROCESSING", "Starting final pipeline", 10)
-
-        # 1. 저장된 2D 이미지 로드
-        image1_base64 = temp_manager.load_image_as_base64(job_id, "image1.jpg")
-        image2_base64 = temp_manager.load_image_as_base64(job_id, "image2.jpg")
-
-        if not image1_base64 or not image2_base64:
-            raise HTTPException(status_code=404, detail=f"Stored images not found for job {job_id}")
-
-        logger.info(f"Loaded stored 2D images for job {job_id}")
-
-        # 2. AI Model을 통한 3D 모델 융합
-        await update_pipeline_status(job_id, "PROCESSING", "Fusing 3D models", 25)
-
-        fusion_result = await ai_model_client.fuse_3d_models_with_json(
-            request.glb1Base64,
-            request.glb2Base64,
-            request.json1,
-            request.json2
-        )
-
-        fused_glb_base64 = fusion_result["fused_glb_base64"]
-        logger.info("AI model fusion completed")
-
-        # 3. GMS를 통한 이미지 생성
-        await update_pipeline_status(job_id, "CALLING_GMS", "Generating image with GMS", 45)
-
-        prompt_text = load_prompt_template()
-        gms_result = await gms_client.generate_image_from_glb(
-            fused_glb_base64,
-            image1_base64,
-            image2_base64,
-            prompt_text
-        )
-
-        generated_image_base64 = gms_result["generated_image_base64"]
-        logger.info("GMS image generation completed")
-
-        # 4. Painting Model을 통한 3D 메쉬 페인팅 (임시 스킵)
-        await update_pipeline_status(job_id, "PAINTING", "Skipping painting step (not implemented)", 70)
-        logger.info("Painting step skipped - using fused GLB as final result")
-
-        # 5. Blender를 통한 GLB → FBX 변환 (임시 스킵)
-        await update_pipeline_status(job_id, "BLENDING", "Skipping FBX conversion (not implemented)", 90)
-        logger.info("Blender conversion skipped - GLB only")
-
-        # 최종 결과는 융합된 GLB 사용
-        final_glb_base64 = fused_glb_base64
-        final_fbx_base64 = fusion_result["fused_fbx_base64"]  # AI Model에서 제공하는 FBX 사용
-
-        # 6. 파이프라인 완료
-        await update_pipeline_status(job_id, "COMPLETED", "Pipeline completed successfully", 100)
-
-        # 백그라운드에서 임시 파일 정리
-        background_tasks.add_task(temp_manager.cleanup_job, job_id)
-
-        # Spring이 기대하는 형식으로 응답
-        return AiFusionResponse(
-            fusedGlbBase64=final_glb_base64,
-            fusedFbxBase64=final_fbx_base64
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        await update_pipeline_status(job_id, "FAILED", f"Pipeline failed: {str(e)}", 0, str(e))
-        logger.error(f"Final pipeline execution failed for job {job_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Final pipeline execution failed: {str(e)}")
 
 
 @router.get("/pipeline-status/{job_id}", response_model=PipelineStatusResponse)

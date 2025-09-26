@@ -55,8 +55,8 @@ export const FusionChamber: React.FC = () => {
   const contextHandlersRef = useRef<{ lost?: EventListener; restored?: EventListener }>({});
 
   // Wrapper handlers bound in setupScene so we can remove them on cleanup
-  const handleCanvasPointerDown = useRef<(e: PointerEvent) => void>();
-  const handleCanvasPointerUp = useRef<() => void>();
+  const handleCanvasPointerDown = useRef<((e: PointerEvent) => void) | null>(null);
+  const handleCanvasPointerUp   = useRef<(() => void) | null>(null);
 
   const [markers, setMarkers] = useState<JointMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);

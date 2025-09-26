@@ -58,7 +58,7 @@ export default function Header({ onGoHome }: HeaderProps) {
         {/* 왼쪽 섹션 */}
         <motion.div
           className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-r border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          onClick={() => navigate("/")}
+          onClick={() => (onGoHome ? onGoHome() : navigate("/"))}
           whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
           transition={{ duration: 0.3 }}
         >

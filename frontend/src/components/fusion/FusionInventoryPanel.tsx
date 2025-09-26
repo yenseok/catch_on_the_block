@@ -3,13 +3,18 @@ import { motion } from "framer-motion";
 import { useFusionStore, type SlotId } from "../../stores/fusionStore";
 import { GLBViewer } from "../../utils/GLBViewer";
 
+// Derive specimen type from the store without referencing a value
+type StoreState = ReturnType<typeof useFusionStore.getState>;
+type StoreSpecimen = StoreState['specimens'][SlotId];
+type ExtendedSpecimen = StoreSpecimen & { imageUrl?: string };
+
 interface FusionInventoryPanelProps {
   slotId: SlotId;
 }
 
 export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   const { specimens, uploadMock, clearSpecimen } = useFusionStore();
-  const specimen = specimens[slotId];
+  const specimen = specimens[slotId] as ExtendedSpecimen;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -22,9 +27,16 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   };
 
   const isValidFile = (file: File): boolean => {
-    const isGLB = file.name.toLowerCase().endsWith('.glb') || file.type === 'model/gltf-binary';
-    return isGLB;
+    const name = file.name.toLowerCase();
+    const type = file.type.toLowerCase();
+    const isGLB = name.endsWith('.glb') || type === 'model/gltf-binary' || type === 'model/gltf+binary';
+    const isJPG = name.endsWith('.jpg') || name.endsWith('.jpeg') || type === 'image/jpeg';
+    const isPNG = name.endsWith('.png') || type === 'image/png';
+    return isGLB || isJPG || isPNG;
   };
+
+  const isImageMime = (mime: string) => mime.startsWith('image/');
+  const isGLBMime = (mime: string) => mime === 'model/gltf-binary' || mime === 'model/gltf+binary';
 
   const handleFileUpload = (files: FileList | null) => {
     if (!files) return;
@@ -90,7 +102,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                 : 'border-emerald-400/60 bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20'
             }`}
           >
-            {specimen.status === 'ready' ? 'LOADED' : 'UPLOAD GLB'}
+            {specimen.status === 'ready' ? 'LOADED' : 'UPLOAD GLB / IMAGE'}
           </button>
 
           {specimen.status === 'ready' && (
@@ -106,7 +118,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".glb"
+          accept=".glb,.jpg,.jpeg,.png"
           className="hidden"
           onChange={handleFileInputChange}
         />
@@ -129,7 +141,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
             <div className="text-emerald-300/60 text-center">
               <div className="text-4xl mb-2">📦</div>
               <div className="text-sm font-mono">
-                DROP GLB FILE HERE
+                DROP YOUR FILE HERE
               </div>
               <div className="text-xs font-mono mt-1 opacity-60">
                 OR CLICK UPLOAD
@@ -140,13 +152,20 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           // GLB 뷰어
           <div className="flex-1 relative">
             <div className="absolute inset-0 bg-slate-900/60 rounded-lg overflow-hidden">
-              {specimen.glbUrl && (
+              {specimen.glbUrl ? (
                 <GLBViewer
                   glbUrl={specimen.glbUrl}
                   width="100%"
                   height="100%"
                 />
-              )}
+              ) : specimen.imageUrl ? (
+                <img
+                  src={specimen.imageUrl}
+                  alt={specimen.fileName || 'uploaded image'}
+                  className="w-full h-full object-contain"
+                  draggable={false}
+                />
+              ) : null}
             </div>
 
             {/* 파일 정보 오버레이 */}
@@ -155,7 +174,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                 {specimen.fileName}
               </div>
               <div className="text-emerald-300/70 text-xs font-mono">
-                3D Model • Ready
+                {specimen.glbUrl ? '3D Model • Ready' : 'Image • Ready'}
               </div>
             </div>
           </div>

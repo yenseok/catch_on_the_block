@@ -19,4 +19,9 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 
   boolean existsByBuyerIdAndItemId(Long buyerId, Long itemId);
 
+  // 에스크로 상태 조회용 메서드들
+  long countByCompletedAtIsNull();  // 대기 중인 거래 수
+
+  long countByCompletedAtIsNotNull();  // 완료된 거래 수
+
 }

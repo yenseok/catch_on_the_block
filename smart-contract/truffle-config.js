@@ -68,7 +68,7 @@ module.exports = {
     // Docker Ganache (CI/CD용)
     // 수정된 설정
   docker: {
-    host: "twenty-ganache",  // EC2의 Ganache 컨테이너 이름
+    host: "smart-contract-ganache-1",  // EC2의 Ganache 컨테이너 이름
     port: 8545,
     network_id: 5777,       // 고정된 네트워크 ID
     gas: 6721975,

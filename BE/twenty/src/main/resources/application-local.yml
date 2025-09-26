@@ -56,6 +56,21 @@ app:
   fastapi:
     base-url: http://localhost:8000
 
+blockchain:
+  ganache:
+    url: http://localhost:8545
+    network-id: 5777
+  admin:
+    private-key: ${ADMIN_PRIVATE_KEY}
+    address: ${ADMIN_ADDRESS}
+  contracts:
+    token: ${TOKEN_CONTRACT_ADDRESS:}
+    item-inventory: ${ITEM_INVENTORY_CONTRACT_ADDRESS:}
+    escrow: ${ESCROW_CONTRACT_ADDRESS:}
+  auto-approve:
+    enabled: true
+    threshold: 500  # 500 CTB 이하는 자동 승인
+
 fusion:
   worker:
     threads: 2

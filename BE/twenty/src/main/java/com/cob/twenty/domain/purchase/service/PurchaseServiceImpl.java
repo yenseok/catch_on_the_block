@@ -10,6 +10,7 @@ import com.cob.twenty.domain.item.repository.ItemRepository;
 import com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
+import com.cob.twenty.domain.blockchain.service.EscrowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
   private final MarketInventoryRepository marketInventoryRepository;
+  private final EscrowService escrowService;
 
   @Override
   @Transactional
@@ -35,56 +37,20 @@ public class PurchaseServiceImpl implements PurchaseService {
     // 1. 기본 검증
     validatePurchaseRequest(request);
 
-    // 2. 아이템 조회
+    // 2. 블록체인 기반 에스크로 거래 생성
+    // 이 과정에서 구매자 잔액 확인/차감, Purchase 엔티티 생성, 아이템 상태 변경이 모두 처리됨
+    Long purchaseId = escrowService.createPurchaseTransaction(request.getItemId(), request.getBuyerId());
+
+    // 3. 생성된 Purchase 조회
+    Purchase purchase = purchaseRepository.findById(purchaseId)
+        .orElseThrow(() -> new IllegalArgumentException("구매 생성에 실패했습니다"));
+
+    // 4. 아이템 정보 조회
     Item item = itemRepository.findById(request.getItemId())
-      .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
+        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
-    // 3. 구매자 조회
-    User buyer = userRepository.findById(request.getBuyerId())
-      .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 구매자입니다"));
-
-    // 4. 아이템 구매 가능 여부 확인
-    if (!item.getAvailable()) {
-      throw new IllegalArgumentException("삭제된 아이템입니다.");
-    }
-
-    // 5. 중복 구매 확인
-    if (purchaseRepository.existsByBuyerIdAndItemId(buyer.getId(), item.getId())) {
-      throw new IllegalArgumentException("이미 구매한 아이템입니다");
-    }
-
-    // 6. 잔액 확인
-    if (buyer.getTokenBalance().compareTo(item.getPrice()) < 0) {
-      throw new IllegalArgumentException("잔액이 부족합니다");
-    }
-
-    // 7. 사용자 잔액 업데이트
-    updateUserBalances(buyer, item.getSellerId(), item.getPrice());
-
-    // 8. Purchase 저장
-    Purchase purchase = Purchase.builder()
-      .itemId(item.getId())
-      .buyerId(buyer.getId())
-      .sellerId(item.getSellerId())
-      .price(item.getPrice())
-      .build();
-
-    purchaseRepository.save(purchase);
-
-    // 9. 아이템 정보(판매량) 업데이트
-    item.incrementSalesCount();
-    itemRepository.save(item);
-
-    // 10. 구매자에게 아이템 전송
-    MarketInventory purchasedItem = MarketInventory.builder()
-      .userId(buyer.getId())
-      .itemId(item.getId())
-      .purchaseId(purchase.getId())
-      .purchasedAt(LocalDateTime.now())
-      .item(item)
-      .build();
-
-    marketInventoryRepository.save(purchasedItem);
+    log.info("Purchase created successfully with blockchain integration: purchaseId={}, itemId={}, buyerId={}",
+        purchaseId, request.getItemId(), request.getBuyerId());
 
     return PurchaseCreateResponse.toDto(purchase, item.getName(), item.getPrice());
   }

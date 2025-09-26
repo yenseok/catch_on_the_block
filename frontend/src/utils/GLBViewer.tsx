@@ -17,7 +17,7 @@ class GLBErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("GLB Error Boundary caught an error:", error, errorInfo);
+    // console.error("GLB Error Boundary caught an error:", error, errorInfo);
   }
 
   render() {
@@ -64,12 +64,12 @@ interface GLBModelProps {
 }
 
 const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
-  console.log("GLBModel - Attempting to load:", glbUrl);
+  // console.log("GLBModel - Attempting to load:", glbUrl);
 
   const { scene } = useGLTF(glbUrl);
   const meshRef = useRef<THREE.Group>(null);
 
-  console.log("GLBModel - scene loaded:", scene);
+  // console.log("GLBModel - scene loaded:", scene);
 
   useFrame((_, delta) => {
     if (meshRef.current && autoRotate) {
@@ -106,6 +106,10 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   const [mounted, setMounted] = useState(false);
 
   const normalizedGlbUrl = useMemo(() => {
+    if (!glbUrl || typeof glbUrl !== "string") {
+      return null;
+    }
+
     // 이미 절대 경로로 시작하는 경우 그대로 사용
     if (glbUrl.startsWith("/") || glbUrl.startsWith("http")) {
       return glbUrl;
@@ -123,10 +127,20 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
     return () => clearTimeout(timer);
   }, []);
 
-  console.log("GLBViewer - Original URL:", glbUrl);
-  console.log("GLBViewer - Normalized URL:", normalizedGlbUrl);
-  console.log("GLBViewer - Mounted:", mounted);
-  console.log("GLBViewer - Container dimensions:", { width, height });
+  // console.log("GLBViewer - Original URL:", glbUrl);
+  // console.log("GLBViewer - Normalized URL:", normalizedGlbUrl);
+  // console.log("GLBViewer - Mounted:", mounted);
+  // console.log("GLBViewer - Container dimensions:", { width, height });
+
+  if (!normalizedGlbUrl) {
+    return (
+      <div style={{ width, height, position: "relative", zIndex: 1 }}>
+        <div className="flex items-center justify-center h-full text-gray-500">
+          No 3D model available
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ width, height, position: "relative", zIndex: 1 }}>

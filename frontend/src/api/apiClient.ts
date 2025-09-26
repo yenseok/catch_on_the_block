@@ -6,6 +6,7 @@ const createApiClient = (): AxiosInstance => {
   const client = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL,
     timeout: 30000, // 30초 타임아웃
+    withCredentials: true,
     headers: {
       "Content-Type": "application/json",
     },

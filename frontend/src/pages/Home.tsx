@@ -1,34 +1,134 @@
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import Header from "../components/common/Header";
+import { GLBViewer } from "../utils/GLBViewer";
+import FusionBanner from "../components/home/FusionBanner";
+// import { itemApi } from "../api/itemApi";
+import { fetchAssets } from "../utils/mockAssets";
+import { purchaseApi } from "../api/purchaseApi";
 
-export default function TestHome() {
-  const sidebarItems = [
-    { id: 1, title: "SYSTEM A", status: "ONLINE", color: "emerald" },
-    { id: 2, title: "NETWORK B", status: "STABLE", color: "cyan" },
-    { id: 3, title: "MODULE C", status: "ACTIVE", color: "purple" },
-    { id: 4, title: "CORE D", status: "READY", color: "orange" },
+// API 응답 인터페이스
+interface ItemListResponse {
+  id: number;
+  name: string;
+  price: string;
+  available: boolean;
+  sellerId: number;
+  sellerName: string;
+  registeredAt: string;
+  salesCount: number;
+  modelFileUrl: string;
+}
+
+// 실제 ui에 필요한 필드만 가진 asset
+interface Asset {
+  id: number;
+  name: string;
+  price: string;
+  sellerName: string;
+  salesCount: number;
+  modelFileUrl: string;
+  registeredAt: string;
+}
+
+export default function Home() {
+  const navigate = useNavigate();
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState("NEW");
+  // 필터용
+  const [minPrice, setMinPrice] = useState<number>();
+  const [maxPrice, setMaxPrice] = useState<number>();
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [hoveredAsset, setHoveredAsset] = useState<number | null>(null);
+
+  const filterCategories = [
+    { id: 1, title: "NEW" },
+    { id: 2, title: "HOT" },
   ];
 
-  const gridItems = Array.from({ length: 20 }, (_, i) => ({
-    id: i + 1,
-    title: `MODULE ${String.fromCharCode(65 + (i % 26))}`,
-    status: Math.random() > 0.3 ? "ACTIVE" : "STANDBY",
-    value: Math.floor(Math.random() * 100),
-    color: ["emerald", "cyan", "purple", "orange", "blue"][i % 5],
-  }));
+  const transformApiToAsset = (item: ItemListResponse): Asset => ({
+    id: item.id,
+    name: item.name,
+    price: item.price,
+    sellerName: item.sellerName,
+    salesCount: item.salesCount,
+    modelFileUrl: item.modelFileUrl,
+    registeredAt: item.registeredAt,
+  });
 
-  const getStatusDot = (status: string) => {
-    const colors = {
-      ONLINE: "bg-green-400",
-      STABLE: "bg-cyan-400",
-      ACTIVE: "bg-emerald-400",
-      READY: "bg-orange-400",
-      STANDBY: "bg-gray-400"
-    };
+  const fetchItemFromApi = async (
+    sortBy: "latest" | "sales" = "latest"
+  ): Promise<Asset[]> => {
+    try {
+      // 목업 데이터 사용
+      const category = selectedCategory === "HOT" ? "HOT" : "NEW";
+      const mockAssets = await fetchAssets(category, minPrice, maxPrice);
 
+      // 목업 데이터를 Asset 인터페이스로 변환
+      return mockAssets.map(
+        (mockAsset): Asset => ({
+          id: mockAsset.id,
+          name: mockAsset.name,
+          price: mockAsset.price.toString(),
+          sellerName: mockAsset.creator,
+          salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
+          modelFileUrl: mockAsset.glbPath,
+          registeredAt: mockAsset.createdAt.toISOString(),
+        })
+      );
 
-    
-    return colors[status as keyof typeof colors] || "bg-gray-400";
+      // 실제 API 호출 (주석 처리)
+      // const response = await itemApi.getAllItem(sortBy);
+      // if (response.result && Array.isArray(response.result)) {
+      //   return response.result.map(transformApiToAsset);
+      // } else {
+      //   console.warn("Invalid API response:", response);
+      //   return [];
+      // }
+    } catch (error) {
+      console.error("fetchItemFromApi 함수에서 에러 발생", error);
+      return [];
+    }
+  };
+
+  useEffect(() => {
+    loadAssets();
+  }, [selectedCategory, minPrice, maxPrice]);
+
+  const loadAssets = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const sortBy = selectedCategory === "HOT" ? "sales" : "latest";
+      const fetchedAssets = await fetchItemFromApi(sortBy);
+      setAssets(fetchedAssets);
+    } catch (error) {
+      console.error("Failed to load assets:", error);
+      setError("상품 목록을 불러오는데 실패했습니다.");
+      setAssets([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePurchase = async (itemId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const data = await purchaseApi.purchaseItem(itemId);
+
+      console.log("Data입니다.", data);
+
+      if (data.success) {
+        alert("구매가 완료되었습니다.");
+      }
+    } catch (error) {
+      console.error("구매 실패:", error);
+      alert("구매에 실패했습니다.");
+    }
   };
 
   return (
@@ -50,174 +150,200 @@ export default function TestHome() {
       </div>
 
       <div className="px-4 py-6" style={{ paddingTop: "120px" }}>
-        {/* 중앙 대형 상태 패널 */}
+        {/* 퓨전 배너 */}
         <motion.div
-          className="w-full max-w-[1306px] h-[318px] mx-auto mb-6 bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-8 shadow-2xl"
+          className="w-full max-w-[1306px] h-[318px] mx-auto mb-6 bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl overflow-hidden shadow-2xl"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8 }}
         >
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-emerald-400 font-mono text-3xl font-bold">
-              GENESIS CONTROL MATRIX
-            </h2>
-            <div className="flex items-center space-x-4">
-              <motion.div
-                className="w-4 h-4 bg-emerald-400 rounded-full"
-                animate={{ opacity: [0.5, 1, 0.5] }}
-                transition={{ duration: 2, repeat: Infinity }}
-              />
-              <span className="text-emerald-400 font-mono text-lg">OPERATIONAL</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-6 h-48">
-            {["POWER CORE", "NEURAL NET", "QUANTUM PROC", "BIO MATRIX"].map((system, index) => (
-              <motion.div
-                key={system}
-                className="bg-slate-900/40 border border-emerald-400/30 rounded-lg p-4 flex flex-col justify-between"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: index * 0.1, duration: 0.6 }}
-              >
-                <div className="text-center">
-                  <div className="text-emerald-400 font-mono text-sm mb-2">{system}</div>
-                  <div className="text-emerald-400 font-mono text-2xl font-bold">
-                    {Math.floor(85 + Math.random() * 15)}%
-                  </div>
-                </div>
-                <div className="w-full bg-slate-700 rounded-full h-2 overflow-hidden">
-                  <motion.div
-                    className="h-full bg-emerald-400 rounded-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${85 + Math.random() * 15}%` }}
-                    transition={{ delay: 0.5 + index * 0.1, duration: 1 }}
-                  />
-                </div>
-              </motion.div>
-            ))}
-          </div>
+          <FusionBanner />
         </motion.div>
 
         <div className="flex gap-6 max-w-[1306px] mx-auto">
-          {/* 좌측 사이드바 */}
+          {/* 좌측 필터 사이드바 */}
           <motion.div
-            className="w-[233px] space-y-4"
+            className="w-[280px] space-y-4"
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, delay: 0.3 }}
           >
-            {sidebarItems.map((item, index) => (
-              <motion.div
-                key={item.id}
-                className="h-[254px] bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-4 shadow-xl hover:border-emerald-400/60 transition-all duration-300"
+            <div className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-6 shadow-xl">
+              <h3 className="text-emerald-400 font-mono text-lg font-bold mb-6">
+                CATEGORIES
+              </h3>
+              <div className="space-y-3">
+                {filterCategories.map((category, index) => (
+                  <motion.button
+                    key={category.id}
+                    onClick={() => setSelectedCategory(category.title)}
+                    className={`w-full flex items-center justify-between p-3 bg-slate-900/40 border ${
+                      selectedCategory === category.title
+                        ? "border-emerald-400 bg-emerald-400/10"
+                        : "border-emerald-400/30 hover:border-emerald-400/60"
+                    } rounded-lg transition-all duration-300 group`}
+                    whileHover={{ x: 4 }}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.4 + index * 0.1 }}
+                  >
+                    <span className="text-emerald-400 font-mono text-sm">
+                      {category.title}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+
+            {/* 가격 필터 */}
+            <div className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-6 shadow-xl">
+              <h3 className="text-emerald-400 font-mono text-lg font-bold mb-4">
+                PRICE RANGE
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-emerald-400/60 font-mono text-xs mb-2 block">
+                    MIN
+                  </label>
+                  <input
+                    type="number"
+                    value={minPrice || ""}
+                    onChange={(e) =>
+                      setMinPrice(
+                        e.target.value ? Number(e.target.value) : undefined
+                      )
+                    }
+                    className="w-full bg-slate-900/60 border border-emerald-400/40 rounded-lg px-3 py-2 text-emerald-400 font-mono text-sm focus:border-emerald-400 focus:outline-none"
+                    placeholder="0 CTB"
+                  />
+                </div>
+                <div>
+                  <label className="text-emerald-400/60 font-mono text-xs mb-2 block">
+                    MAX
+                  </label>
+                  <input
+                    type="number"
+                    value={maxPrice || ""}
+                    onChange={(e) =>
+                      setMaxPrice(
+                        e.target.value ? Number(e.target.value) : undefined
+                      )
+                    }
+                    className="w-full bg-slate-900/60 border border-emerald-400/40 rounded-lg px-3 py-2 text-emerald-400 font-mono text-sm focus:border-emerald-400 focus:outline-none"
+                    placeholder="1000 CTB"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 상품 등록 버튼 */}
+            <motion.div
+              className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-6 shadow-xl"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.6 }}
+            >
+              <motion.button
+                onClick={() => navigate("/market/register")}
+                className="w-full p-4 bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg text-emerald-400 font-mono text-sm font-bold transition-all duration-300 group"
                 whileHover={{ scale: 1.02, y: -2 }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 + index * 0.1 }}
+                whileTap={{ scale: 0.98 }}
               >
-                <div className="flex items-center justify-between mb-4">
-                  <div className={`w-3 h-3 ${getStatusDot(item.status)} rounded-full animate-pulse`} />
-                  <div className="text-emerald-400 font-mono text-xs">{item.status}</div>
+                <div className="flex items-center justify-center space-x-2">
+                  <span>+</span>
+                  <span>REGISTER ITEM</span>
                 </div>
-
-                <div className="text-center mb-6">
-                  <div className="text-emerald-400 font-mono text-lg font-bold mb-2">
-                    {item.title}
-                  </div>
-                  <div className="text-emerald-300/60 font-mono text-sm">
-                    Control Node
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {Array.from({ length: 3 }, (_, i) => (
-                    <div key={i} className="flex justify-between text-xs font-mono">
-                      <span className="text-emerald-300/60">PARAM {i + 1}</span>
-                      <span className="text-emerald-400">{Math.floor(Math.random() * 100)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-6">
-                  <div className="w-full bg-slate-700 rounded-full h-2 overflow-hidden">
-                    <motion.div
-                      className={`h-full bg-${item.color}-400 rounded-full`}
-                      initial={{ width: 0 }}
-                      animate={{ width: `${60 + Math.random() * 40}%` }}
-                      transition={{ delay: 0.8 + index * 0.1, duration: 1 }}
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            ))}
+              </motion.button>
+            </motion.div>
           </motion.div>
 
-          {/* 메인 그리드 (5x4) */}
+          {/* 메인 에셋 그리드 (3열) */}
           <motion.div
-            className="flex-1 grid grid-cols-5 gap-4"
+            className="flex-1 grid grid-cols-3 gap-6"
             initial={{ opacity: 0, x: 30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, delay: 0.5 }}
           >
-            {gridItems.map((item, index) => (
-              <motion.div
-                key={item.id}
-                className="h-[254px] bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl p-4 shadow-xl hover:border-emerald-400/60 transition-all duration-300 cursor-pointer group"
-                whileHover={{ scale: 1.05, y: -5 }}
-                whileTap={{ scale: 0.95 }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.6 + (index * 0.05) }}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className={`w-2 h-2 ${getStatusDot(item.status)} rounded-full animate-pulse`} />
-                  <div className="text-emerald-400 font-mono text-xs">{item.status}</div>
-                </div>
-
-                <div className="text-center mb-4">
-                  <div className="text-emerald-400 font-mono text-sm font-bold mb-1">
-                    {item.title}
-                  </div>
-                  <div className="text-emerald-300/60 font-mono text-xs">
-                    Node #{item.id.toString().padStart(2, '0')}
-                  </div>
-                </div>
-
-                {/* 중앙 아이콘 영역 */}
-                <div className="flex items-center justify-center mb-4">
-                  <motion.div
-                    className="w-16 h-16 border border-emerald-400/40 rounded-lg bg-slate-900/40 flex items-center justify-center group-hover:border-emerald-400/80 transition-colors"
-                    animate={{ rotate: [0, 360] }}
-                    transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-                  >
-                    <div className="text-emerald-400 text-2xl">⬢</div>
-                  </motion.div>
-                </div>
-
-                {/* 하단 값 표시 */}
-                <div className="text-center mb-3">
-                  <div className="text-emerald-400 font-mono text-xl font-bold">
-                    {item.value}%
-                  </div>
-                </div>
-
-                {/* 진행 바 */}
-                <div className="w-full bg-slate-700 rounded-full h-1 overflow-hidden">
-                  <motion.div
-                    className={`h-full bg-${item.color}-400 rounded-full`}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${item.value}%` }}
-                    transition={{ delay: 0.8 + (index * 0.02), duration: 1 }}
-                  />
-                </div>
-
-                {/* 글로우 효과 */}
+            {isLoading ? (
+              <div className="col-span-3 text-center py-20">
                 <motion.div
-                  className="absolute inset-0 bg-emerald-400/5 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
+                  className="w-12 h-12 border-4 border-emerald-400 border-t-transparent rounded-full mx-auto"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
                 />
-              </motion.div>
-            ))}
+                <p className="text-emerald-400 font-mono mt-4">
+                  LOADING ASSETS...
+                </p>
+              </div>
+            ) : error ? (
+              <div className="col-span-3 text-center py-20">
+                <p className="text-red-400 font-mono mb-4">{error}</p>
+                <button
+                  onClick={loadAssets}
+                  className="px-4 py-2 bg-emerald-600/20 border border-emerald-400/60     
+  hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg
+  text-emerald-400 font-mono text-sm transition-all duration-300"
+                >
+                  RETRY
+                </button>
+              </div>
+            ) : assets.length === 0 ? (
+              <div className="col-span-3 text-center py-20">
+                <p className="text-emerald-400/60 font-mono">NO ASSETS FOUND</p>
+              </div>
+            ) : (
+              assets.map((asset, index) => {
+                return (
+                  <motion.div
+                    key={asset.id}
+                    onClick={() => navigate(`/market/item/${asset.id}`)}
+                    className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl overflow-hidden shadow-xl hover:border-emerald-400/80 transition-all duration-300 cursor-pointer group"
+                    whileHover={{ y: -8 }}
+                    whileTap={{ scale: 0.98 }}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.6 + index * 0.05 }}
+                    onMouseEnter={() => setHoveredAsset(asset.id)}
+                    onMouseLeave={() => setHoveredAsset(null)}
+                  >
+                    {/* GLB 뷰어 영역 */}
+                    <div className="h-48 bg-slate-900/60 relative overflow-hidden">
+                      <GLBViewer
+                        glbUrl={asset.modelFileUrl}
+                        width="100%"
+                        height="100%"
+                        autoRotate={hoveredAsset === asset.id}
+                      />
+                    </div>
+
+                    {/* 정보 영역 */}
+                    <div className="p-4">
+                      <h4 className="text-emerald-400 font-mono text-lg font-bold mb-2">
+                        {asset.name}
+                      </h4>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-emerald-400/60 font-mono text-sm">
+                          by {asset.sellerName}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-3 border-t border-emerald-400/20">
+                        <span className="text-emerald-400 font-mono text-xl font-bold">
+                          {asset.price} CTB
+                        </span>
+                        <motion.button
+                          onClick={(e) => handlePurchase(asset.id, e)}
+                          className="px-4 py-2 bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg text-emerald-400 font-mono text-sm transition-all duration-300"
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          BUY
+                        </motion.button>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
           </motion.div>
         </div>
       </div>

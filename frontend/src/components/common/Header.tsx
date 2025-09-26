@@ -1,11 +1,22 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
+import { getCurrentUser, mockLogout } from "../../utils/mockAuth";
 
-export default function Header() {
+interface HeaderProps {
+  onGoHome?: () => void;
+}
+
+export default function Header({ onGoHome }: HeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    const user = getCurrentUser();
+    setCurrentUser(user);
+  }, [location.pathname]);
 
   const getStatusText = () => {
     switch (location.pathname) {
@@ -62,16 +73,12 @@ export default function Header() {
             <div className="text-emerald-400 font-mono text-sm font-bold tracking-wider">
               GENESIS
             </div>
-            <div className="text-emerald-300/60 font-mono text-xs">
-              SYSTEM
-            </div>
+            <div className="text-emerald-300/60 font-mono text-xs">SYSTEM</div>
           </div>
         </motion.div>
 
         {/* 중앙 섹션 */}
         <div className="flex-1 h-full bg-slate-600/60 backdrop-blur-sm flex items-center justify-between px-8">
-          
-
           {/* 중앙 검색창 */}
           <div className="flex-1 max-w-md mx-6">
             <div className="relative">
@@ -108,11 +115,6 @@ export default function Header() {
 
           {/* 우측 네비게이션 */}
           <div className="flex items-center space-x-6">
-           
-
-   
-           
-
             {/* 에셋 만들기 버튼 */}
             <motion.button
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
@@ -122,35 +124,86 @@ export default function Header() {
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
-                에셋 만들기
+                MAKE ASSET
+              </span>
+            </motion.button>
+            {/* 마이페이지 버튼 */}
+            <motion.button
+              className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => navigate("/mypage")}
+            >
+              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
+                MYPAGE
               </span>
             </motion.button>
           </div>
         </div>
 
         {/* 오른쪽 섹션 */}
-        <motion.div
-          className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
-          onClick={() => navigate("/login")}
-          whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="text-center">
-            <motion.div
-              className="text-cyan-400 text-2xl mb-1"
-              animate={{ rotateY: [0, 360] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+        {currentUser ? (
+          // 로그인 상태
+          <motion.div
+            className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center group relative"
+            whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="text-center">
+              <motion.div
+                className="text-emerald-400 text-2xl mb-1"
+                animate={{ scale: [1, 1.1, 1] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                👤
+              </motion.div>
+              <div className="text-emerald-400 font-mono text-sm font-bold tracking-wider">
+                {currentUser.username}
+              </div>
+              <div className="text-emerald-300/60 font-mono text-xs truncate max-w-[200px]">
+                {currentUser.walletAddress.slice(0, 6)}...
+                {currentUser.walletAddress.slice(-4)}
+              </div>
+            </div>
+
+            {/* 로그아웃 버튼 */}
+            <motion.button
+              onClick={() => {
+                mockLogout();
+                setCurrentUser(null);
+                navigate("/login");
+              }}
+              className="absolute top-2 right-2 text-red-400/60 hover:text-red-400 transition-colors text-xs"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
             >
-              🔐
-            </motion.div>
-            <div className="text-cyan-400 font-mono text-sm font-bold tracking-wider">
-              ACCESS
+              ✕
+            </motion.button>
+          </motion.div>
+        ) : (
+          // 로그인 안된 상태
+          <motion.div
+            className="w-[237px] h-full bg-slate-700/80 backdrop-blur-sm border-l border-emerald-400/20 flex items-center justify-center cursor-pointer group"
+            onClick={() => navigate("/login")}
+            whileHover={{ backgroundColor: "rgba(51, 65, 85, 0.9)" }}
+            transition={{ duration: 0.3 }}
+          >
+            <div className="text-center">
+              <motion.div
+                className="text-cyan-400 text-2xl mb-1"
+                animate={{ rotateY: [0, 360] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+              >
+                🔐
+              </motion.div>
+              <div className="text-cyan-400 font-mono text-sm font-bold tracking-wider">
+                ACCESS
+              </div>
+              <div className="text-cyan-300/60 font-mono text-xs">CONTROL</div>
             </div>
-            <div className="text-cyan-300/60 font-mono text-xs">
-              CONTROL
-            </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        )}
       </div>
 
       {/* 하단 스캔 라인 */}
@@ -158,13 +211,13 @@ export default function Header() {
         className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-emerald-400/0 via-emerald-400 to-emerald-400/0"
         animate={{
           x: ["-100%", "100%"],
-          opacity: [0, 1, 0]
+          opacity: [0, 1, 0],
         }}
         transition={{
           duration: 3,
           repeat: Infinity,
           ease: "easeInOut",
-          repeatDelay: 2
+          repeatDelay: 2,
         }}
         style={{ width: "200px" }}
       />

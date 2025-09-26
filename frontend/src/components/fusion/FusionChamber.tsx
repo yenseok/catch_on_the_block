@@ -1,0 +1,1095 @@
+// src/components/fusion/FusionChamber.tsx
+// Keypoint guide (17 points)
+type KeypointDef = { id: number; label: string };
+
+const KEYPOINTS_GUIDE: KeypointDef[] = [
+  { id: 1, label: 'Left Eye' },
+  { id: 2, label: 'Right Eye' },
+  { id: 3, label: 'Nose' },
+  { id: 4, label: 'Neck' },
+  { id: 5, label: 'Root of Tail' },
+  { id: 6, label: 'Left Shoulder' },
+  { id: 7, label: 'Left Elbow' },
+  { id: 8, label: 'Left Front Paw' },
+  { id: 9, label: 'Right Shoulder' },
+  { id: 10, label: 'Right Elbow' },
+  { id: 11, label: 'Right Front Paw' },
+  { id: 12, label: 'Left Hip' },
+  { id: 13, label: 'Left Knee' },
+  { id: 14, label: 'Left Back Paw' },
+  { id: 15, label: 'Right Hip' },
+  { id: 16, label: 'Right Knee' },
+  { id: 17, label: 'Right Back Paw' },
+];
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+const APPLY_NORMALIZE = true;
+const SAFE_MODE = false; // TransformControls 활성화
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
+import { useFusionStore, type JointMarker } from '../../stores/fusionStore';
+import { normalizeGLB } from '../../utils/normalizeGLB';
+
+// Type declaration for window.gc
+declare global {
+  interface Window {
+    gc?: () => void;
+  }
+}
+
+export const FusionChamber: React.FC = () => {
+  const { specimens, clearSpecimen } = useFusionStore();
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  console.log('FusionChamber - Component rendered, specimens:', specimens);
+  if (SAFE_MODE) console.warn('FusionChamber - SAFE_MODE is ON (rollback path)');
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const orbitControlsRef = useRef<OrbitControls | null>(null);
+  const transformControlsRef = useRef<TransformControls | null>(null);
+  const raycasterRef = useRef<THREE.Raycaster | null>(null);
+  const mouseRef = useRef<THREE.Vector2 | null>(null);
+  const initializedRef = useRef<boolean>(false);
+  const contextHandlersRef = useRef<{ lost?: EventListener; restored?: EventListener }>({});
+
+  // Wrapper handlers bound in setupScene so we can remove them on cleanup
+  const handleCanvasPointerDown = useRef<((e: PointerEvent) => void) | null>(null);
+  const handleCanvasPointerUp   = useRef<(() => void) | null>(null);
+
+  const [markers, setMarkers] = useState<JointMarker[]>([]);
+  const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const getCurrentKeypoint = useCallback(() => {
+    const idx = markers.length;
+    return KEYPOINTS_GUIDE[idx] ?? null;
+  }, [markers.length]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowGuide(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const loadedModelsRef = useRef<Map<string, THREE.Object3D>>(new Map());
+  const markerObjectsRef = useRef<Map<string, THREE.Mesh>>(new Map());
+  const markerSeqRef = useRef(0);
+
+  // Depth control (last created marker)
+  const lastMarkerIdRef = useRef<string | null>(null);
+  const [depthValue, setDepthValue] = useState(0);
+
+  // Helpers to work with loaded model roots
+  const getLoadedModelRoots = useCallback((): THREE.Object3D[] => {
+    return Array.from(loadedModelsRef.current.values());
+  }, []);
+
+  const getSceneBounds = useCallback(() => {
+    const roots = getLoadedModelRoots();
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    roots.forEach(root => { tmp.setFromObject(root); box.union(tmp); });
+    if (box.isEmpty()) box.set(new THREE.Vector3(-1,-1,-1), new THREE.Vector3(1,1,1));
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    return { box, center, size };
+  }, [getLoadedModelRoots]);
+
+  // Helper: update React state marker position from a THREE.Object3D
+  const syncSelectedMarkerPosition = useCallback(() => {
+    if (!selectedMarker) return;
+    const obj = transformControlsRef.current?.object as THREE.Object3D | undefined;
+    if (!obj) return;
+    setMarkers(prev => prev.map(m => m.id === selectedMarker ? ({ ...m, pos: [obj.position.x, obj.position.y, obj.position.z] }) : m));
+  }, [selectedMarker]);
+
+  // --- Orientation helpers: prefer quadruped posture (low Y), ground to Y=0 ---
+  const ensureUprightAndGround = (object: THREE.Object3D) => {
+    // Prefer a low profile (quadruped) instead of forcing tall upright posture.
+    const original = object.rotation.clone();
+    // Try common X-rotation candidates; do NOT bias to stand up.
+    const cands = [0, Math.PI / 2, -Math.PI / 2];
+    let bestRotX = 0;
+    // Choose the candidate with **smallest** Y height (i.e., longest footprint on ground)
+    let bestHeight = Infinity;
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+
+    for (const rx of cands) {
+      object.rotation.copy(original);
+      object.rotateX(rx);
+      object.updateWorldMatrix(true, true);
+      box.setFromObject(object);
+      box.getSize(size);
+      if (size.y < bestHeight) { bestHeight = size.y; bestRotX = rx; }
+    }
+
+    // Apply the best rotation and ground to Y=0
+    object.rotation.copy(original);
+    object.rotateX(bestRotX);
+    object.updateWorldMatrix(true, true);
+
+    box.setFromObject(object);
+    const minY = box.min.y;
+    if (isFinite(minY)) {
+      object.position.y -= minY;
+      object.updateWorldMatrix(true, true);
+    }
+  };
+
+  const alignYawFacingCamera = (object: THREE.Object3D) => {
+    // Snap yaw to 0/±90/180 and pick orientation that is deepest in Z (faces camera at +Z)
+    const original = object.rotation.clone();
+    const yawCands = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    let bestEuler = new THREE.Euler().copy(original);
+    let bestScore = -Infinity;
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+
+    for (const ry of yawCands) {
+      object.rotation.set(original.x, original.y + ry, original.z);
+      object.updateWorldMatrix(true, true);
+      box.setFromObject(object);
+      box.getSize(size);
+      const score = size.z - 0.25 * size.x; // prefer longer depth than width
+      if (score > bestScore) {
+        bestScore = score;
+        bestEuler.set(object.rotation.x, object.rotation.y, object.rotation.z);
+      }
+    }
+    object.rotation.copy(bestEuler);
+    object.updateWorldMatrix(true, true);
+  };
+
+  // Setup Three.js scene
+  const setupScene = useCallback(() => {
+    if (!mountRef.current) {
+      console.warn('FusionChamber - mountRef not available');
+      return;
+    }
+    // Wait until mount has a real size; otherwise Three will create a 0x0 canvas and nothing will be visible
+    const rect0 = mountRef.current.getBoundingClientRect();
+    if (rect0.width < 20 || rect0.height < 20) {
+      console.warn('FusionChamber - mount size too small, deferring init:', rect0);
+      setTimeout(() => {
+        if (!initializedRef.current) setupScene();
+      }, 100);
+      return;
+    }
+    if (initializedRef.current && sceneRef.current && rendererRef.current) {
+      if (mountRef.current && !mountRef.current.contains(rendererRef.current.domElement)) {
+        mountRef.current.appendChild(rendererRef.current.domElement);
+        console.warn('FusionChamber - Renderer canvas was missing; re-attached to mount.');
+      } else {
+        console.warn('FusionChamber - setupScene aborted (already initialized)');
+      }
+      return;
+    }
+
+    const { width, height } = mountRef.current.getBoundingClientRect();
+
+    console.log('FusionChamber - Setting up scene with dimensions:', { width, height });
+
+    // Scene
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x444444);
+    sceneRef.current = scene;
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+    camera.position.set(0, 5, 15);
+    camera.lookAt(0, 0, 0);
+    cameraRef.current = camera;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setClearColor(0x0b1220, 1);
+    renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.outline = 'none';
+    (renderer.domElement as HTMLCanvasElement).tabIndex = 0;
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    rendererRef.current = renderer;
+
+    // Mount
+    mountRef.current.appendChild(renderer.domElement);
+    renderer.domElement.style.position = 'absolute';
+    renderer.domElement.style.top = '0';
+    renderer.domElement.style.left = '0';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.zIndex = '999';
+
+    // ---- Context loss / restore ----
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      console.warn('FusionChamber - WebGL context LOST, attempting recovery...');
+      try {
+        if (rendererRef.current && mountRef.current?.contains(rendererRef.current.domElement)) {
+          mountRef.current.removeChild(rendererRef.current.domElement);
+        }
+        rendererRef.current?.dispose();
+      } catch {}
+      initializedRef.current = false;
+      setTimeout(() => {
+        if (mountRef.current) {
+          console.warn('FusionChamber - Reinitializing renderer after context loss');
+          setupScene();
+          const { specimens } = useFusionStore.getState();
+          Object.entries(specimens).forEach(([slotId, specimen]) => {
+            if (specimen.status === 'ready' && specimen.glbUrl) {
+              if (!sceneRef.current || !rendererRef.current) return;
+              if (!loadedModelsRef.current.has(slotId)) {
+                loadModel(specimen.glbUrl!, slotId);
+              }
+            }
+          });
+        }
+      }, 50);
+    };
+
+    const onContextRestored = () => {
+      console.warn('FusionChamber - WebGL context RESTORED');
+    };
+
+    contextHandlersRef.current = {
+      lost: onContextLost as EventListener,
+      restored: onContextRestored as EventListener,
+    };
+    renderer.domElement.addEventListener('webglcontextlost', contextHandlersRef.current.lost!);
+    renderer.domElement.addEventListener('webglcontextrestored', contextHandlersRef.current.restored!);
+
+    // Controls
+    const orbitControls = new OrbitControls(camera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.05;
+    orbitControls.minDistance = 2;
+    orbitControls.maxDistance = 20;
+    orbitControls.target.set(0, 1, 0);
+    orbitControlsRef.current = orbitControls;
+
+    if (!SAFE_MODE) {
+      const transformControls = new TransformControls(camera, renderer.domElement);
+      transformControls.setMode('translate');
+      transformControls.setSpace('world');
+      transformControls.showX = true;
+      transformControls.showY = true;
+      transformControls.showZ = true;
+      transformControls.size = 0.9;
+      transformControls.enabled = true;
+
+      transformControls.addEventListener('mouseDown', () => {
+        if (orbitControls) orbitControls.enabled = false;
+      });
+      transformControls.addEventListener('mouseUp', () => {
+        if (orbitControls) orbitControls.enabled = true;
+        syncSelectedMarkerPosition();
+      });
+      transformControls.addEventListener('objectChange', () => {
+        syncSelectedMarkerPosition();
+      });
+      transformControls.addEventListener('dragging-changed', (e: any) => {
+        orbitControls.enabled = !e.value;
+      });
+      transformControlsRef.current = transformControls;
+
+      try {
+        scene.add(transformControls as unknown as THREE.Object3D);
+        console.log('FusionChamber - TransformControls added successfully');
+      } catch (err) {
+        console.warn('FusionChamber - TransformControls attach skipped:', err);
+      }
+    } else {
+      console.warn('FusionChamber - SAFE_MODE enabled: skipping TransformControls');
+      transformControlsRef.current = null;
+    }
+
+    // Raycaster
+    const raycaster = new THREE.Raycaster();
+    raycaster.near = 0.1;
+    raycaster.far = 1000;
+    raycaster.params.Mesh = { threshold: 0.1 };
+    raycaster.params.Line = { threshold: 0.1 };
+    raycaster.params.Points = { threshold: 0.1 };
+    raycasterRef.current = raycaster;
+    mouseRef.current = new THREE.Vector2();
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    directionalLight.position.set(5, 10, 5);
+    directionalLight.castShadow = true;
+    directionalLight.shadow.mapSize.width = 2048;
+    directionalLight.shadow.mapSize.height = 2048;
+    scene.add(directionalLight);
+
+    const frontLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    frontLight.position.set(0, 5, 10);
+    scene.add(frontLight);
+
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.3);
+    backLight.position.set(0, 5, -10);
+    scene.add(backLight);
+
+    // Grid helper (not pickable)
+    const gridHelper = new THREE.GridHelper(10, 20, 0x22c55e, 0x1e293b);
+    (gridHelper.material as any).transparent = true;
+    (gridHelper.material as any).opacity = 0.3;
+    (gridHelper as any).raycast = () => {};
+    scene.add(gridHelper);
+
+    // Prevent OrbitControls from moving when placing markers with Shift
+    handleCanvasPointerDown.current = (e: PointerEvent) => {
+      if (e.shiftKey && e.button === 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (orbitControls) orbitControls.enabled = false;
+
+        if (!raycasterRef.current || !mouseRef.current || !cameraRef.current) return;
+        const canvas = renderer.domElement;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        mouseRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseRef.current.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
+
+        const pickTargets: THREE.Object3D[] = [];
+        getLoadedModelRoots().forEach(r =>
+          r.traverse(child => {
+            const anyChild = child as any;
+            if (anyChild?.isMesh || anyChild?.isSkinnedMesh || anyChild?.isPoints || anyChild?.isLine || child.type === 'Mesh' || child.type === 'SkinnedMesh') {
+              if (anyChild.geometry && anyChild.geometry.attributes && anyChild.geometry.attributes.position) {
+                pickTargets.push(child);
+                console.log(`FusionChamber - Adding pickTarget: ${child.type} "${child.name}"`);
+              }
+            }
+          })
+        );
+
+        console.log(`FusionChamber - Total pick targets found: ${pickTargets.length}`);
+        const hits = raycasterRef.current.intersectObjects(pickTargets, true);
+        if (hits[0]) {
+          const hit = hits[0];
+          const hitPoint = hit.point.clone();
+          let worldNormal: THREE.Vector3 | undefined;
+          if (hit.face) {
+            const normalMatrix = new THREE.Matrix3().getNormalMatrix((hit.object as THREE.Object3D).matrixWorld);
+            worldNormal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+          } else {
+            worldNormal = raycasterRef.current.ray.direction.clone().normalize();
+          }
+          addMarker(hitPoint, worldNormal);
+        }
+        return;
+      }
+      if (orbitControls) orbitControls.enabled = true;
+    };
+    handleCanvasPointerUp.current = () => {
+      if (orbitControls) orbitControls.enabled = true;
+    };
+    renderer.domElement.addEventListener('pointerdown', handleCanvasPointerDown.current);
+    renderer.domElement.addEventListener('pointerup', handleCanvasPointerUp.current);
+    renderer.domElement.addEventListener('pointerleave', handleCanvasPointerUp.current);
+
+    initializedRef.current = true;
+
+    // Animation loop
+    const animate = () => {
+      requestAnimationFrame(animate);
+      orbitControls.update();
+      if (scene && camera) {
+        renderer.render(scene, camera);
+      }
+    };
+    animate();
+
+    console.log('FusionChamber - Animation loop started, renderer info:', {
+      domElement: renderer.domElement,
+      size: { width: renderer.domElement.width, height: renderer.domElement.height },
+      sceneChildren: scene.children.length
+    });
+
+    console.log('FusionChamber - Scene setup complete');
+    console.log('FusionChamber - Scene children count:', scene.children.length);
+    console.log('FusionChamber - Renderer info:', renderer.info.memory, renderer.info.render);
+    console.log('FusionChamber - Scene ref set:', !!sceneRef.current);
+
+  }, []);
+
+  // Load GLB model
+  const loadModel = useCallback(async (glbUrl: string, slotId: string) => {
+    console.log(`FusionChamber - loadModel called for ${slotId}, sceneRef available:`, !!sceneRef.current);
+
+    if (!sceneRef.current) {
+      console.warn(`FusionChamber - Scene not ready for loading ${slotId}, will retry in 100ms`);
+      setTimeout(() => loadModel(glbUrl, slotId), 100);
+      return;
+    }
+
+    if (loadedModelsRef.current.has(slotId)) {
+      console.log(`FusionChamber - Model already loaded for ${slotId}`);
+      return;
+    }
+
+    console.log(`FusionChamber - Starting to load model for ${slotId}:`, glbUrl);
+
+    const loader = new GLTFLoader();
+
+    try {
+      console.log(`FusionChamber - Loading GLB for ${slotId}...`);
+      const gltf = await loader.loadAsync(glbUrl);
+      const model = gltf.scene;
+      (model as any).userData = { ...(model as any).userData, sourceUrl: glbUrl };
+
+      console.log(`FusionChamber - GLB loaded successfully for ${slotId}`, model);
+
+      console.log('FusionChamber - Applying normalization for', slotId);
+      normalizeGLB(model, { targetFootprint: 1.5, preferHeight: true });
+
+      // ✅ 자세 보정: 눕지 않게 세우고(+X 후보), 카메라(+Z) 향하게 Yaw 스냅
+      ensureUprightAndGround(model);
+      alignYawFacingCamera(model);
+
+      // 레이캐스팅 강화
+      model.traverse((child: any) => {
+        if (child.isMesh || child.isSkinnedMesh) {
+          const mesh = child as THREE.Mesh;
+          const touch = (m: any) => {
+            if (!m || typeof m !== 'object') return;
+            if ('side' in m) m.side = THREE.DoubleSide;
+            if ('skinning' in m && (child as any).isSkinnedMesh) m.skinning = true;
+            m.needsUpdate = true;
+          };
+          if (Array.isArray(mesh.material)) mesh.material.forEach(touch); else touch(mesh.material);
+          mesh.frustumCulled = false;
+          mesh.renderOrder = 0;
+
+          if (mesh.geometry) {
+            mesh.geometry.computeBoundingBox?.();
+            mesh.geometry.computeBoundingSphere?.();
+            mesh.geometry.computeVertexNormals?.();
+            if (!mesh.geometry.index && mesh.geometry.attributes.position) {
+              mesh.geometry.computeBoundingBox();
+            }
+          }
+
+          mesh.visible = true;
+          mesh.raycast = THREE.Mesh.prototype.raycast;
+
+          console.log(`FusionChamber - Enhanced mesh for raycast: ${child.type} "${child.name}" (vertices: ${mesh.geometry?.attributes?.position?.count || 0})`);
+        }
+      });
+      model.visible = true;
+      model.frustumCulled = false;
+      model.castShadow = true;
+      model.receiveShadow = true;
+      model.updateWorldMatrix(true, true);
+      model.traverse((child: any) => {
+        child.visible = true;
+        child.frustumCulled = false;
+      });
+
+      // Add to scene
+      if (sceneRef.current) {
+        sceneRef.current.add(model);
+        (model as any).userData = { ...(model as any).userData, sourceUrl: glbUrl };
+        loadedModelsRef.current.set(slotId, model);
+        console.log(`FusionChamber - Model added to scene for ${slotId}`);
+
+        // Camera frame
+        const fitToModel = (object: THREE.Object3D) => {
+          if (!cameraRef.current || !orbitControlsRef.current) return;
+          const cam = cameraRef.current;
+          const controls = orbitControlsRef.current;
+
+          const box = new THREE.Box3().setFromObject(object);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          console.log(`FusionChamber - Model bounds for ${slotId}:`, {
+            boxMin: box.min.toArray(),
+            boxMax: box.max.toArray(),
+            center: center.toArray(),
+            size: size.toArray()
+          });
+
+          const maxSize = Math.max(size.x, size.y, size.z);
+          const fov = (cam.fov * Math.PI) / 180;
+          const dist = (maxSize / 2) / Math.tan(fov / 2);
+
+          cam.position.copy(center.clone().add(new THREE.Vector3(0, size.y * 0.2, dist * 1.25)));
+          cam.near = Math.max(0.01, dist / 100);
+          cam.far = Math.max(cam.far, dist * 50);
+          cam.updateProjectionMatrix();
+
+          controls.target.copy(center);
+          controls.update();
+
+          console.log(`FusionChamber - Camera framed for ${slotId}:`, {
+            cameraPosition: cam.position.toArray(),
+            controlsTarget: controls.target.toArray(),
+          });
+        };
+        fitToModel(model);
+
+        model.traverse((child) => {
+          console.log(`FusionChamber - Model child:`, child.type, child.name, {
+            visible: child.visible,
+            position: child.position,
+            scale: child.scale
+          });
+        });
+      } else {
+        console.error(`FusionChamber - Scene disappeared while loading ${slotId}`);
+      }
+    } catch (error) {
+      console.error(`FusionChamber - Failed to load model for ${slotId}:`, error);
+    }
+  }, []);
+
+  // Create marker
+  const createMarkerGeometry = useCallback(() => {
+    const geometry = new THREE.SphereGeometry(0.025, 16, 16);
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xff4444,
+      transparent: true,
+      opacity: 0.8,
+      depthTest: false,
+      depthWrite: false,
+    });
+    return { geometry, material };
+  }, []);
+
+  const getNextMarkerName = useCallback(() => {
+    const idx = markers.length;
+    if (idx < KEYPOINTS_GUIDE.length) {
+      const def = KEYPOINTS_GUIDE[idx];
+      return `${def.id}. ${def.label}`;
+    }
+    return `Marker ${idx + 1}`;
+  }, [markers.length]);
+
+  // Add marker
+  const addMarker = useCallback((position: THREE.Vector3, normal?: THREE.Vector3) => {
+    if (!sceneRef.current) return;
+
+    const markerId = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+      ? crypto.randomUUID()
+      : `marker_${Date.now()}_${++markerSeqRef.current}`;
+    const markerName = getNextMarkerName();
+
+    const { geometry, material } = createMarkerGeometry();
+    const markerMesh = new THREE.Mesh(geometry, material);
+    markerMesh.position.copy(position);
+    markerMesh.userData = { markerId, type: 'marker', base: position.clone(), normal: normal?.clone(), depth: 0 };
+    markerMesh.frustumCulled = false;
+    markerMesh.renderOrder = 10000;
+
+    sceneRef.current.add(markerMesh);
+    markerObjectsRef.current.set(markerId, markerMesh);
+    setSelectedMarker(markerId);
+    if (!SAFE_MODE && transformControlsRef.current) {
+      transformControlsRef.current.attach(markerMesh);
+      transformControlsRef.current.setMode('translate');
+      transformControlsRef.current.setSpace('world');
+      transformControlsRef.current.showX = true;
+      transformControlsRef.current.showY = true;
+      transformControlsRef.current.showZ = true;
+    }
+
+    const newMarker: JointMarker = {
+      id: markerId,
+      name: markerName,
+      pos: [position.x, position.y, position.z]
+    };
+
+    setMarkers(prev => [...prev, newMarker]);
+    lastMarkerIdRef.current = markerId;
+    setDepthValue(0);
+  }, [markers.length, createMarkerGeometry, getNextMarkerName]);
+
+  // Adjust depth of the last placed marker along its stored normal
+  const setLastMarkerDepth = useCallback((depth: number) => {
+    const markerId = lastMarkerIdRef.current;
+    if (!markerId) return;
+    const markerMesh = markerObjectsRef.current.get(markerId);
+    if (!markerMesh) return;
+
+    const base: THREE.Vector3 | undefined = markerMesh.userData?.base;
+    let normal: THREE.Vector3 | undefined = markerMesh.userData?.normal;
+
+    if (!normal && cameraRef.current) {
+      normal = cameraRef.current.getWorldDirection(new THREE.Vector3()).normalize();
+    }
+    if (!base || !normal) return;
+
+    const newPos = base.clone().addScaledVector(normal, -depth);
+    markerMesh.position.copy(newPos);
+    markerMesh.userData.depth = depth;
+
+    setMarkers(prev =>
+      prev.map(m => m.id === markerId ? ({ ...m, pos: [newPos.x, newPos.y, newPos.z] }) : m)
+    );
+  }, [setMarkers]);
+
+  // Simplified: Click to select marker
+  const handleClick = useCallback((event: MouseEvent) => {
+    event.preventDefault();
+    if (!raycasterRef.current || !mouseRef.current || !cameraRef.current || !rendererRef.current || !sceneRef.current) return;
+
+    const canvas = rendererRef.current.domElement;
+    const rect = canvas.getBoundingClientRect();
+    mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycasterRef.current.setFromCamera(mouseRef.current, cameraRef.current);
+
+    // pick markers first
+    const markerMeshes = Array.from(markerObjectsRef.current.values());
+    const markerHits = raycasterRef.current.intersectObjects(markerMeshes, true);
+    if (markerHits.length > 0) {
+      const picked = markerHits[0].object as THREE.Mesh;
+      let pickedId: string | null = null;
+      for (const [id, mesh] of markerObjectsRef.current.entries()) {
+        if (mesh === picked || picked.parent === mesh) { pickedId = id; break; }
+      }
+      if (pickedId) {
+        setSelectedMarker(pickedId);
+        if (!SAFE_MODE) transformControlsRef.current?.attach(markerObjectsRef.current.get(pickedId)!);
+        event.stopPropagation();
+        return;
+      }
+    }
+    return;
+  }, []);
+
+  // Remove marker
+  const removeMarker = useCallback((markerId: string) => {
+    const markerMesh = markerObjectsRef.current.get(markerId);
+    if (markerMesh && sceneRef.current) {
+      sceneRef.current.remove(markerMesh);
+      markerObjectsRef.current.delete(markerId);
+    }
+
+    setMarkers(prev => prev.filter(m => m.id !== markerId));
+
+    if (selectedMarker === markerId) {
+      setSelectedMarker(null);
+      if (transformControlsRef.current) {
+        transformControlsRef.current.detach();
+      }
+    }
+    if (transformControlsRef.current?.object === markerMesh) {
+      transformControlsRef.current?.detach();
+    }
+    if (lastMarkerIdRef.current === markerId) {
+      lastMarkerIdRef.current = null;
+      setDepthValue(0);
+    }
+  }, [selectedMarker]);
+
+  // Select marker
+  const selectMarker = useCallback((markerId: string) => {
+    const markerMesh = markerObjectsRef.current.get(markerId);
+    if (markerMesh) {
+      setSelectedMarker(markerId);
+      transformControlsRef.current?.attach(markerMesh);
+    }
+  }, []);
+
+  // Keyboard nudge
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!selectedMarker) return;
+      const obj = transformControlsRef.current?.object as THREE.Object3D | undefined;
+      if (!obj) return;
+      const step = e.shiftKey ? 0.05 : 0.01;
+      let moved = false;
+      switch (e.key) {
+        case 'ArrowLeft': obj.position.x -= step; moved = true; break;
+        case 'ArrowRight': obj.position.x += step; moved = true; break;
+        case 'ArrowUp': obj.position.z -= step; moved = true; break; // forward in -Z
+        case 'ArrowDown': obj.position.z += step; moved = true; break;
+        case 'w': case 'W': obj.position.y += step; moved = true; break;
+        case 's': case 'S': obj.position.y -= step; moved = true; break;
+        default: break;
+      }
+      if (moved) {
+        syncSelectedMarkerPosition();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedMarker, syncSelectedMarkerPosition]);
+
+  // Helper: clear chamber
+  const clearChamber = useCallback(() => {
+    transformControlsRef.current?.detach();
+    setSelectedMarker(null);
+
+    loadedModelsRef.current.forEach((obj) => {
+      sceneRef.current?.remove(obj);
+      obj.traverse((c: any) => {
+        if (c.geometry) c.geometry.dispose?.();
+        if (c.material) {
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m: any) => {
+            if (m.map) m.map.dispose?.();
+            if (m.dispose) m.dispose();
+          });
+        }
+      });
+    });
+    loadedModelsRef.current.clear();
+
+    markerObjectsRef.current.forEach((mesh) => {
+      sceneRef.current?.remove(mesh);
+      mesh.geometry?.dispose?.();
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach((m: any) => m.dispose?.());
+      } else {
+        (mesh.material as any)?.dispose?.();
+      }
+    });
+    markerObjectsRef.current.clear();
+    setMarkers([]);
+
+    lastMarkerIdRef.current = null;
+    setDepthValue(0);
+  }, []);
+
+  // Export markers to localStorage instead of file
+  const exportMarkers = useCallback(() => {
+    const exportData = markers.map(marker => ({
+      id: marker.id,
+      name: marker.name,
+      pos: marker.pos,
+    }));
+
+    const leftReady = specimens.left.status === 'ready';
+    const rightReady = specimens.right.status === 'ready';
+
+    let storageKey = 'fusion_markers_generic';
+    if (leftReady && !rightReady) storageKey = 'fusion_markers_left';
+    else if (rightReady && !leftReady) storageKey = 'fusion_markers_right';
+
+    const payload = {
+      savedAt: new Date().toISOString(),
+      side: storageKey.endsWith('left') ? 'left' : storageKey.endsWith('right') ? 'right' : 'unknown',
+      count: exportData.length,
+      markers: exportData,
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+      console.log(`[FusionChamber] Saved markers to localStorage: ${storageKey}`, payload);
+    } catch (e) {
+      console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
+    }
+
+    // Clear 3D chamber and corresponding specimen slot
+    clearChamber();
+    if (leftReady && !rightReady) {
+      clearSpecimen('left');
+    } else if (rightReady && !leftReady) {
+      clearSpecimen('right');
+    }
+  }, [markers, specimens, clearSpecimen, clearChamber]);
+
+  // Effect: Setup scene
+  useEffect(() => {
+    console.log('FusionChamber - useEffect called, setting up scene...');
+    setupScene();
+
+    return () => {
+      if (rendererRef.current && mountRef.current?.contains(rendererRef.current.domElement)) {
+        mountRef.current.removeChild(rendererRef.current.domElement);
+      }
+      if (rendererRef.current) {
+        const canvas = rendererRef.current.domElement;
+        if (handleCanvasPointerDown.current) canvas.removeEventListener('pointerdown', handleCanvasPointerDown.current);
+        if (handleCanvasPointerUp.current) {
+          canvas.removeEventListener('pointerup', handleCanvasPointerUp.current);
+          canvas.removeEventListener('pointerleave', handleCanvasPointerUp.current);
+        }
+        const { lost, restored } = contextHandlersRef.current;
+        if (lost) canvas.removeEventListener('webglcontextlost', lost);
+        if (restored) canvas.removeEventListener('webglcontextrestored', restored);
+        contextHandlersRef.current = {};
+      }
+      transformControlsRef.current?.detach();
+      initializedRef.current = false;
+      rendererRef.current?.dispose();
+    };
+  }, [setupScene]);
+
+  // Effect: Handle mouse events
+  useEffect(() => {
+    const canvas = rendererRef.current?.domElement;
+    if (!canvas) return;
+
+    canvas.addEventListener('click', handleClick);
+    return () => {
+      canvas.removeEventListener('click', handleClick);
+    };
+  }, [handleClick]);
+
+  // Effect: Load models when specimens change
+  useEffect(() => {
+    console.log('FusionChamber - Specimens changed:', specimens);
+
+    Object.entries(specimens).forEach(([slotId, specimen]) => {
+      console.log(`FusionChamber - Checking ${slotId}:`, {
+        status: specimen.status,
+        hasGlbUrl: !!specimen.glbUrl,
+        glbUrl: specimen.glbUrl?.substring(0, 50) + '...',
+        alreadyLoaded: loadedModelsRef.current.has(slotId),
+        specimen: specimen
+      });
+
+      // Replace if a different file for same slot
+      const existing = loadedModelsRef.current.get(slotId);
+      if (
+        existing &&
+        specimen.status === 'ready' &&
+        specimen.glbUrl &&
+        ((existing as any).userData?.sourceUrl !== specimen.glbUrl)
+      ) {
+        console.log(`FusionChamber - New file detected for ${slotId}, replacing model`);
+        if (sceneRef.current) {
+          sceneRef.current.remove(existing);
+        }
+        existing.traverse((c: any) => {
+          if (c.geometry) c.geometry.dispose?.();
+          if (c.material) {
+            const mats = Array.isArray(c.material) ? c.material : [c.material];
+            mats.forEach((m: any) => {
+              if (m.map) m.map.dispose?.();
+              if (m.dispose) m.dispose();
+            });
+          }
+        });
+        loadedModelsRef.current.delete(slotId);
+        loadModel(specimen.glbUrl, slotId);
+        return;
+      }
+
+      if (specimen.status === 'ready' && specimen.glbUrl && !loadedModelsRef.current.has(slotId)) {
+        console.log(`FusionChamber - Loading model for ${slotId}:`, specimen.glbUrl);
+        loadModel(specimen.glbUrl, slotId);
+      } else {
+        console.log(`FusionChamber - Not loading ${slotId}:`, {
+          status: specimen.status,
+          hasGlbUrl: !!specimen.glbUrl,
+          alreadyLoaded: loadedModelsRef.current.has(slotId),
+          sceneReady: !!sceneRef.current
+        });
+      }
+
+      if (specimen.status === 'empty' && loadedModelsRef.current.has(slotId)) {
+        const model = loadedModelsRef.current.get(slotId);
+        if (model && sceneRef.current) {
+          console.log(`FusionChamber - Removing model for ${slotId}`);
+          sceneRef.current.remove(model);
+          model.traverse((c: any) => {
+            if (c.geometry) c.geometry.dispose?.();
+            if (c.material) {
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((m: any) => {
+                if (m.map) m.map.dispose?.();
+                if (m.dispose) m.dispose();
+              });
+            }
+          });
+          loadedModelsRef.current.delete(slotId);
+        }
+      }
+    });
+  }, [specimens, loadModel]);
+
+  // Handle resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (!mountRef.current || !rendererRef.current || !cameraRef.current) return;
+      const rect = mountRef.current.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return;
+      cameraRef.current.aspect = rect.width / rect.height;
+      cameraRef.current.updateProjectionMatrix();
+      rendererRef.current.setSize(rect.width, rect.height);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  return (
+    <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
+      {/* 상단 헤더 */}
+      <div className="absolute top-0 left-0 right-0 bg-slate-900/80 border-b border-emerald-400/30 p-3 z-20">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+            <span className="text-emerald-400 text-sm font-mono">
+              FUSION CHAMBER
+            </span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setShowGuide(true)}
+              className="px-3 py-1 text-xs font-mono rounded border border-emerald-400/60 bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20"
+            >
+              KEYPOINT GUIDE
+            </button>
+            <button
+              onClick={exportMarkers}
+              disabled={markers.length === 0}
+              className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
+                markers.length === 0
+                  ? 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
+                  : 'border-cyan-400/60 bg-cyan-400/10 text-cyan-400 hover:bg-cyan-400/20'
+              }`}
+            >
+              EXPORT JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 3D Viewer */}
+      <div
+        ref={mountRef}
+        className="absolute inset-0 pt-16 min-h-[320px]"
+        style={{ zIndex: 1 }}
+      />
+
+      {/* Side Panel - Marker List */}
+      {markers.length > 0 && (
+        <div className="absolute top-16 right-4 w-60 max-h-80 bg-slate-900/90 backdrop-blur-sm border border-emerald-400/40 rounded-lg p-3 overflow-y-auto">
+          <h3 className="text-emerald-400 font-mono text-sm mb-2">JOINT MARKERS ({markers.length})</h3>
+          <div className="space-y-2">
+            {markers.map((marker) => (
+              <div
+                key={marker.id}
+                className={`p-2 rounded border transition-colors cursor-pointer ${
+                  selectedMarker === marker.id
+                    ? 'border-emerald-400/60 bg-emerald-400/10'
+                    : 'border-emerald-400/30 bg-slate-800/60 hover:bg-slate-800/80'
+                }`}
+                onClick={() => selectMarker(marker.id)}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="text-emerald-400 text-xs font-mono">
+                    {marker.name}
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeMarker(marker.id);
+                    }}
+                    className="text-red-400/70 hover:text-red-300 text-xs"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="text-emerald-300/60 text-xs font-mono mt-1">
+                  [{marker.pos[0].toFixed(2)}, {marker.pos[1].toFixed(2)}, {marker.pos[2].toFixed(2)}]
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Status */}
+      <div className="absolute bottom-4 right-4 bg-slate-900/90 backdrop-blur-sm border border-emerald-400/40 rounded-lg p-2">
+        <div className="text-emerald-400 font-mono text-xs">
+          LEFT: {specimens.left.status === 'ready' ? 'LOADED' : 'EMPTY'}
+        </div>
+        <div className="text-emerald-400 font-mono text-xs">
+          RIGHT: {specimens.right.status === 'ready' ? 'LOADED' : 'EMPTY'}
+        </div>
+        <div className="text-emerald-400 font-mono text-xs">
+          MARKERS: {markers.length}
+        </div>
+      </div>
+
+      {/* Depth slider for the most recently placed marker */}
+      <div className="absolute bottom-4 left-4 z-20 bg-slate-900/85 backdrop-blur-sm border border-emerald-400/40 rounded-lg px-3 py-2 w-64">
+        <div className="text-emerald-300/80 text-xs font-mono mb-1 flex items-center justify-between">
+          <span>DEPTH (last marker)</span>
+          <span>{depthValue.toFixed(3)} m</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={0.2}
+          step={0.005}
+          value={depthValue}
+          onChange={(e) => {
+            const v = parseFloat(e.currentTarget.value);
+            setDepthValue(v);
+            setLastMarkerDepth(v);
+          }}
+          className="w-full accent-emerald-400"
+        />
+      </div>
+
+      {/* Keypoint Guide Modal */}
+      {showGuide && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm">
+          <div className="w-[720px] max-w-[90vw] max-h-[80vh] overflow-auto rounded-xl border border-emerald-400/40 bg-slate-900/95 p-4 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-emerald-400 font-mono text-sm">ANIMAL KEYPOINT GUIDE (17)</h3>
+              <button
+                onClick={() => setShowGuide(false)}
+                className="px-2 py-1 text-xs font-mono rounded border border-emerald-400/60 text-emerald-400 hover:bg-emerald-400/10"
+              >
+                CLOSE
+              </button>
+            </div>
+
+            <div className="text-emerald-300/80 text-xs font-mono space-y-1 mb-3">
+              <div>• Shift + Click: place a joint marker on the model surface.</div>
+              <div>• Click a marker: select it, then drag the gizmo (or use arrow/W/S keys) to fine-tune.</div>
+              <div>• Export JSON: saves the list of keypoints as [x, y, z] coordinates.</div>
+            </div>
+
+            {/* Table of keypoints */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                {KEYPOINTS_GUIDE.slice(0, 9).map(k => (
+                  <div key={k.id} className="flex items-center gap-2 text-emerald-200/90 text-xs font-mono">
+                    <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">{k.id}</span>
+                    <span>{k.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                {KEYPOINTS_GUIDE.slice(9).map(k => (
+                  <div key={k.id} className="flex items-center gap-2 text-emerald-200/90 text-xs font-mono">
+                    <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">{k.id}</span>
+                    <span>{k.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 text-[11px] text-emerald-300/60 font-mono">
+              Tip: Place 1–4 near the face (eyes/nose/neck), 5 at the tail root, 6–11 for front legs (L/R shoulder→elbow→paw), and 12–17 for hips to back paws (L/R hip→knee→paw).
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

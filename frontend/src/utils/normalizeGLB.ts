@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 export type NormalizeOptions = {
   targetFootprint?: number; // 목표 바닥 면적 (기본값: 1.0)
-  preferHeight?: boolean;   // true면 높이 기준으로 스케일링
+  preferHeight?: boolean; // true면 높이 기준으로 스케일링
 };
 
 export type NormalizeResult = {
@@ -29,11 +29,9 @@ export function findLowestVertexY(root: THREE.Object3D): number {
       const sampleStep = positions.count > 10000 ? Math.ceil(positions.count / 5000) : 1;
 
       for (let i = 0; i < positions.count; i += sampleStep) {
-        vertex.set(
-          positions.getX(i),
-          positions.getY(i),
-          positions.getZ(i)
-        ).applyMatrix4(obj.matrixWorld);
+        vertex
+          .set(positions.getX(i), positions.getY(i), positions.getZ(i))
+          .applyMatrix4(obj.matrixWorld);
 
         if (vertex.y < lowestY) {
           lowestY = vertex.y;
@@ -46,7 +44,7 @@ export function findLowestVertexY(root: THREE.Object3D): number {
   if (lowestY === Infinity) {
     const box = computeMeshWorldBox(root);
     lowestY = box.min.y;
-    console.warn('⚠️ No vertices found, using bounding box minimum');
+    console.warn("⚠️ No vertices found, using bounding box minimum");
   }
 
   return lowestY;
@@ -87,58 +85,51 @@ export function chooseOptimalOrientation(root: THREE.Object3D): THREE.Quaternion
 
   const candidates = [
     originalQuaternion.clone(),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI/2, 0, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI/2, 0, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI/2))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, -Math.PI/2))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, 0, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, 0, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI / 2))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, -Math.PI / 2))),
     originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI, 0, 0))),
     originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, Math.PI/2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, -Math.PI/2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, Math.PI / 2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, -Math.PI / 2, 0))),
     originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, Math.PI, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI/2, Math.PI/2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI/2, -Math.PI/2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI/2, Math.PI/2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI/2, -Math.PI/2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, Math.PI / 2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, -Math.PI / 2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, Math.PI / 2, 0))),
+    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, -Math.PI / 2, 0))),
   ];
 
   let bestQuaternion = candidates[0];
   let bestScore = -Infinity;
   let bestIndex = 0;
 
-  console.log('🔄 Testing orientation candidates...');
+  console.log("🔄 Testing orientation candidates...");
 
+  // Evaluate directly on the real root: set quat → update matrix → score → restore
   for (let i = 0; i < candidates.length; i++) {
     const candidate = candidates[i];
-    
-    // 임시 복사본 생성
-    const tempRoot = root.clone(true);
-    tempRoot.quaternion.copy(candidate);
-    
-    const score = evaluateOrientationScore(tempRoot, i);
+    const prev = root.quaternion.clone();
+
+    root.quaternion.copy(candidate);
+    root.updateWorldMatrix(true, true);
+
+    const score = evaluateOrientationScore(root, i);
 
     if (score > bestScore) {
       bestScore = score;
-      bestQuaternion = candidate;
+      bestQuaternion = candidate.clone();
       bestIndex = i;
     }
-    
-    // **중요 수정**: 테스트 후 임시 객체 제거 (메모리 누수 방지)
-    // Three.js의 dispose는 재질과 지오메트리도 해제하므로,
-    // 이 임시 객체에만 적용되도록 해야합니다.
-    tempRoot.traverse((obj: any) => {
-      if (obj.isMesh) {
-        if (obj.geometry) obj.geometry.dispose();
-        if (obj.material) {
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m: any) => m.dispose());
-          } else {
-            obj.material.dispose();
-          }
-        }
-      }
-    });
+
+    // restore for next iteration
+    root.quaternion.copy(prev);
+    root.updateWorldMatrix(true, true);
   }
+
+  // ensure the original orientation is restored before returning
+  root.quaternion.copy(originalQuaternion);
+  root.updateWorldMatrix(true, true);
 
   console.log(`✅ Best orientation: Candidate ${bestIndex} with score ${bestScore.toFixed(2)}`);
   return bestQuaternion;
@@ -162,7 +153,7 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
   const minY = box.min.y;
 
   const groundContact = 1 - Math.min(1, Math.abs(minY) / (height + 1e-6));
-  const uprightness = height > width ? (height / width - 1) : -(width / height - 1);
+  const uprightness = height > width ? height / width - 1 : -(width / height - 1);
   const centerY = (box.min.y + box.max.y) * 0.5;
   const normalizedCenterY = (centerY - box.min.y) / height;
   const stability = normalizedCenterY < 0.6 ? 1 : Math.max(0, 1 - (normalizedCenterY - 0.6) * 2);
@@ -204,7 +195,13 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
     forwardFacing * 2 +
     antiUpsideDown;
 
-  console.log(`🔍 Candidate ${candidateIndex}: height=${height.toFixed(2)}, ground=${groundContact.toFixed(2)}, upright=${uprightness.toFixed(2)}, stable=${stability.toFixed(2)}, foot=${footLikeness.toFixed(2)}, forward=${forwardFacing.toFixed(2)}, score=${finalScore.toFixed(2)}`);
+  console.log(
+    `🔍 Candidate ${candidateIndex}: height=${height.toFixed(2)}, ground=${groundContact.toFixed(
+      2
+    )}, upright=${uprightness.toFixed(2)}, stable=${stability.toFixed(2)}, foot=${footLikeness.toFixed(
+      2
+    )}, forward=${forwardFacing.toFixed(2)}, score=${finalScore.toFixed(2)}`
+  );
 
   return finalScore;
 }
@@ -221,13 +218,36 @@ export function normalizeGLB(
 ): NormalizeResult {
   const { targetFootprint = 1.08, preferHeight = false } = options;
 
-  console.log('🔄 Starting GLB normalization...');
+  console.log("🔄 Starting GLB normalization...");
 
   // ==================== 1단계: 올바른 방향으로 회전 ====================
   const optimalQuaternion = chooseOptimalOrientation(sceneRoot);
   sceneRoot.quaternion.copy(optimalQuaternion);
   sceneRoot.updateWorldMatrix(true, true);
-  console.log('✅ Optimal orientation applied');
+  console.log("✅ Optimal orientation applied");
+
+  // === Force consistent facing (-Z) with yaw-only and ensure Y-up ===
+  {
+    // Current forward projected onto XZ
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(sceneRoot.quaternion);
+    fwd.y = 0; // remove pitch
+    if (fwd.lengthSq() > 1e-8) {
+      fwd.normalize();
+      // desired forward on XZ is (0,0,-1)
+      const yaw = Math.atan2(fwd.x, -fwd.z); // angle to rotate back to -Z
+      const yawCorr = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+      sceneRoot.quaternion.premultiply(yawCorr);
+      sceneRoot.updateWorldMatrix(true, true);
+    }
+
+    // If up is inverted, flip around Z to keep feet on floor
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(sceneRoot.quaternion);
+    if (up.y < 0) {
+      const flipZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
+      sceneRoot.quaternion.premultiply(flipZ);
+      sceneRoot.updateWorldMatrix(true, true);
+    }
+  }
 
   // ==================== 2단계: 크기 정규화 ====================
   const boxForScale = computeMeshWorldBox(sceneRoot);
@@ -238,11 +258,13 @@ export function normalizeGLB(
 
   if (scalingBasis > 1e-6) {
     const scale = targetFootprint / scalingBasis;
-    const clampedScale = Math.max(0.01, Math.min(100, scale));
+    const MIN_SCALE = 0.1;
+    const MAX_SCALE = 2.0;
+    const clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
     sceneRoot.scale.setScalar(clampedScale);
     sceneRoot.updateWorldMatrix(true, true);
-    console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)})`);
+    console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)}), scalingBasis: ${scalingBasis.toFixed(3)}`);
   }
 
   // ==================== 3단계: 위치 정규화 (중심 + 실제 발바닥 바닥 고정) ====================
@@ -254,11 +276,8 @@ export function normalizeGLB(
   const lowestY = findLowestVertexY(sceneRoot);
   const boundingBoxMinY = finalBox.min.y;
 
-  sceneRoot.position.set(
-    -center.x,
-    -lowestY,  // 바운딩박스가 아닌 실제 최하단 버텍스 사용
-    -center.z
-  );
+  sceneRoot.position.set(-center.x, -lowestY, -center.z);
+  // X/Z are now exactly 0 in world; Y grounded to lowest vertex at 0
   sceneRoot.updateWorldMatrix(true, true);
   console.log(`✅ Position normalized: centered (X,Z) and grounded`);
   console.log(`   📊 Bounding box min Y: ${boundingBoxMinY.toFixed(3)}`);
@@ -267,7 +286,9 @@ export function normalizeGLB(
 
   // 검증: 정규화 후 실제로 가장 낮은 점이 Y=0인지 확인
   const verifyLowestY = findLowestVertexY(sceneRoot);
-  console.log(`   ✅ After positioning, lowest vertex Y: ${verifyLowestY.toFixed(6)} (should be ~0.000)`);
+  console.log(
+    `   ✅ After positioning, lowest vertex Y: ${verifyLowestY.toFixed(6)} (should be ~0.000)`
+  );
 
   // ==================== 최종 측정 ====================
   const resultBox = computeMeshWorldBox(sceneRoot);
@@ -277,17 +298,19 @@ export function normalizeGLB(
   const maxDimension = Math.max(resultSize.x, resultSize.y, resultSize.z);
   if (maxDimension < 1e-4) {
     resultSize.setScalar(1);
-    console.warn('⚠️ Model too small, using default size');
+    console.warn("⚠️ Model too small, using default size");
   }
 
-  console.log('🎯 Normalization complete:', {
+  console.log("🎯 Normalization complete:", {
     size: `${resultSize.x.toFixed(2)} × ${resultSize.y.toFixed(2)} × ${resultSize.z.toFixed(2)}`,
     footprint: Math.max(resultSize.x, resultSize.z).toFixed(2),
-    position: `(${sceneRoot.position.x.toFixed(2)}, ${sceneRoot.position.y.toFixed(2)}, ${sceneRoot.position.z.toFixed(2)})`
+    position: `(${sceneRoot.position.x.toFixed(2)}, ${sceneRoot.position.y.toFixed(
+      2
+    )}, ${sceneRoot.position.z.toFixed(2)})`,
   });
 
   return {
     finalBox: resultBox,
-    finalSize: resultSize
+    finalSize: resultSize,
   };
 }

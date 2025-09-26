@@ -2,6 +2,7 @@ import React, { Suspense, useMemo, useRef, useState, useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { normalizeGLB } from "./normalizeGLB";
 
 class GLBErrorBoundary extends React.Component<
   { children: React.ReactNode; fallback: React.ReactNode },
@@ -68,8 +69,27 @@ const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
 
   const { scene } = useGLTF(glbUrl);
   const meshRef = useRef<THREE.Group>(null);
+  const [normalizedScene, setNormalizedScene] = useState<THREE.Object3D | null>(null);
 
   // console.log("GLBModel - scene loaded:", scene);
+
+  // Apply normalization when scene loads
+  useEffect(() => {
+    if (scene && !normalizedScene) {
+      console.log("GLBModel - Applying normalization...");
+      try {
+        // Clone the scene to avoid modifying the original
+        const clonedScene = scene.clone();
+        normalizeGLB(clonedScene, { targetFootprint: 1.08, preferHeight: false });
+        setNormalizedScene(clonedScene);
+        console.log("GLBModel - Normalization complete");
+      } catch (error) {
+        console.error("GLBModel - Normalization failed:", error);
+        // Fallback to original scene if normalization fails
+        setNormalizedScene(scene);
+      }
+    }
+  }, [scene, normalizedScene]);
 
   useFrame((_, delta) => {
     if (meshRef.current && autoRotate) {
@@ -81,9 +101,13 @@ const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
     throw new Error(`Failed to load GLB file: ${glbUrl}`);
   }
 
+  if (!normalizedScene) {
+    return null; // Loading state
+  }
+
   return (
     <group ref={meshRef}>
-      <primitive object={scene} />
+      <primitive object={normalizedScene} />
     </group>
   );
 };
@@ -104,14 +128,11 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   autoRotate = false,
 }) => {
   const [mounted, setMounted] = useState(false);
+  const [canvasError, setCanvasError] = useState(false);
 
   const normalizedGlbUrl = useMemo(() => {
-    if (!glbUrl || typeof glbUrl !== "string") {
-      return null;
-    }
-
-    // 이미 절대 경로로 시작하는 경우 그대로 사용
-    if (glbUrl.startsWith("/") || glbUrl.startsWith("http")) {
+    // blob: URL이거나 이미 절대 경로로 시작하는 경우 그대로 사용
+    if (glbUrl.startsWith("blob:") || glbUrl.startsWith("/") || glbUrl.startsWith("http")) {
       return glbUrl;
     }
     // 상대 경로인 경우 /assets/ 추가
@@ -144,11 +165,36 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
 
   return (
     <div style={{ width, height, position: "relative", zIndex: 1 }}>
-      {mounted ? (
+      {canvasError ? (
+        <div style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#1e293b",
+          color: "#64748b",
+          fontSize: "12px",
+          fontFamily: "monospace"
+        }}>
+          WebGL Error - Model unavailable
+        </div>
+      ) : mounted ? (
         <Canvas
-          camera={{ position: [0, 0, 4], fov: 50 }}
+          camera={{ position: [0, 1, 3], fov: 45 }}
           style={{ width: "100%", height: "100%", display: "block" }}
-          onError={(error) => console.error("Canvas error:", error)}
+          onError={(error) => {
+            console.error("Canvas error:", error);
+            setCanvasError(true);
+          }}
+          gl={{
+            antialias: true,
+            alpha: true,
+            preserveDrawingBuffer: false,
+            powerPreference: 'default',
+            failIfMajorPerformanceCaveat: false
+          }}
+          dpr={Math.min(window.devicePixelRatio, 2)}
         >
           <CanvasResizer />
           <ambientLight intensity={0.5} />

@@ -21,6 +21,6 @@ public interface ItemService {
   // 판매량 증가 (구매 시 호출)
   void incrementSalesCount(Long itemId);
 
-  // 판매자 이름 조회
-  String getSellerName(Long sellerId);
+  // 상품 활성화/비활성화 상태 변경 (판매자만)
+  boolean updateItemAvailability(Long itemId, Long sellerId, Boolean available);
 }

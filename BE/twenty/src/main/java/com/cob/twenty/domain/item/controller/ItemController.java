@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -111,6 +112,30 @@ public class ItemController {
       return ResponseEntity.internalServerError()
           .body(ApiResponse.error("상품 상세 조회 중 오류가 발생했습니다."));
 
+    }
+  }
+
+  @PutMapping("/{id}/availability")
+  public ResponseEntity<ApiResponse<String>> toggleItemAvailability(
+      @PathVariable Long id,
+      @RequestParam Long sellerId,
+      @RequestParam Boolean available) {
+    try {
+      boolean success = itemService.updateItemAvailability(id, sellerId, available);
+
+      if (success) {
+        String message = available ? "상품이 활성화되었습니다." : "상품이 비활성화되었습니다.";
+        return ResponseEntity.ok(ApiResponse.success(message, null));
+      } else {
+        return ResponseEntity.badRequest().body(ApiResponse.error("상품 상태 변경에 실패했습니다."));
+      }
+
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+
+    } catch (Exception e) {
+      return ResponseEntity.internalServerError()
+          .body(ApiResponse.error("상품 상태 변경 중 오류가 발생했습니다: " + e.getMessage()));
     }
   }
 

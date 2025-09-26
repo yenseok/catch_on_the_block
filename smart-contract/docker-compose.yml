@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile.truffle
     volumes:
-      - ./S13P21A208/smart-contract:/app
+      - .:/app
       - /app/node_modules
     working_dir: /app
     command: npm run dev
@@ -33,10 +33,10 @@ services:
       context: .
       dockerfile: Dockerfile.truffle
     volumes:
-      - ./S13P21A208/smart-contract:/app
+      - .:/app
       - /app/node_modules
     working_dir: /app
-    command: truffle migrate --network development
+    command: truffle migrate --network docker
     depends_on:
       - ganache
     environment:
@@ -47,7 +47,7 @@ services:
       context: .
       dockerfile: Dockerfile.truffle
     volumes:
-      - ./S13P21A208/smart-contract:/app
+      - .:/app
       - /app/node_modules
     working_dir: /app
     command: truffle test

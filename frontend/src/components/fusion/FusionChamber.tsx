@@ -21,6 +21,7 @@ const KEYPOINTS_GUIDE: KeypointDef[] = [
   { id: 16, label: 'Right Knee' },
   { id: 17, label: 'Right Back Paw' },
 ];
+
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 const APPLY_NORMALIZE = true;
 const SAFE_MODE = false; // TransformControls 활성화
@@ -39,7 +40,7 @@ declare global {
 }
 
 export const FusionChamber: React.FC = () => {
-  const { specimens, clearSpecimen } = useFusionStore();
+  const { specimens, clearSpecimen, openResultModal } = useFusionStore();
   const mountRef = useRef<HTMLDivElement>(null);
 
   console.log('FusionChamber - Component rendered, specimens:', specimens);
@@ -806,6 +807,36 @@ export const FusionChamber: React.FC = () => {
     }
   }, [markers, specimens, clearSpecimen, clearChamber]);
 
+  // ✅ 현재 프레임을 PNG dataURL로 캡처
+  const capturePreview = useCallback((): string | undefined => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) return;
+    renderer.render(scene, camera);
+    try {
+      return renderer.domElement.toDataURL('image/png');
+    } catch (e) {
+      console.warn('FusionChamber: preview capture failed:', e);
+      return;
+    }
+  }, []);
+
+  // ✅ 조합 버튼: 썸네일 캡처 → 결과 모달 오픈
+  const handleCombine = useCallback(() => {
+    const preview = capturePreview();
+    openResultModal({
+      // resultGlbUrl: ... // 추후 실제 합성 GLB URL 연결 시 사용
+      previewImageUrl: preview,
+      meta: {
+        markers: markers.length,
+        leftReady: specimens.left.status === 'ready',
+        rightReady: specimens.right.status === 'ready',
+        ts: Date.now(),
+      },
+    });
+  }, [capturePreview, openResultModal, markers.length, specimens.left.status, specimens.right.status]);
+
   // Effect: Setup scene
   useEffect(() => {
     console.log('FusionChamber - useEffect called, setting up scene...');
@@ -950,6 +981,20 @@ export const FusionChamber: React.FC = () => {
             >
               KEYPOINT GUIDE
             </button>
+
+            {/* ✅ COMBINE 버튼 */}
+            <button
+              onClick={handleCombine}
+              disabled={!(specimens.left.status === 'ready' || specimens.right.status === 'ready')}
+              className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
+                (specimens.left.status === 'ready' || specimens.right.status === 'ready')
+                  ? 'border-emerald-400/60 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+                  : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              COMBINE
+            </button>
+
             <button
               onClick={exportMarkers}
               disabled={markers.length === 0}

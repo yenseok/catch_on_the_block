@@ -1,3 +1,4 @@
+// src/stores/fusionStore.ts
 import { create } from 'zustand';
 
 export type SlotId = 'left' | 'right';
@@ -13,9 +14,17 @@ export interface Specimen {
   slotId: SlotId;
   fileName?: string;
   glbUrl?: string;
+  imageUrl?: string;        // ✅ 이미지 미리보기용 URL 추가
   status: 'empty' | 'ready';
   joints?: Record<string, JointMarker>;
 }
+
+// ✅ 조합 결과(모달 표시/저장용)
+export type FusionResult = {
+  resultGlbUrl?: string;      // 조합된 GLB (Blob/Object URL or 서버 URL)
+  previewImageUrl?: string;   // 썸네일/스냅샷
+  meta?: Record<string, any>; // 부가 정보(시간, seed 등)
+};
 
 interface FusionStore {
   specimens: Record<SlotId, Specimen>;
@@ -25,9 +34,16 @@ interface FusionStore {
   addMarker: (slotId: SlotId, marker: JointMarker) => void;
   updateMarker: (slotId: SlotId, marker: JointMarker) => void;
   removeMarker: (slotId: SlotId, markerId: string) => void;
+
+  // === 조합 결과 모달 상태/액션 ===
+  resultModalOpen: boolean;
+  resultPayload?: FusionResult;
+  openResultModal: (payload: FusionResult) => void;
+  closeResultModal: () => void;
+  saveResult: () => void; // 하단 “저장하기” 버튼 핸들러
 }
 
-export const useFusionStore = create<FusionStore>((set) => ({
+export const useFusionStore = create<FusionStore>((set, get) => ({
   specimens: {
     left: {
       id: 'left-specimen',
@@ -43,15 +59,31 @@ export const useFusionStore = create<FusionStore>((set) => ({
     }
   },
 
+  // ✅ 이미지/GLB 모두 처리
   uploadMock: (slotId: SlotId, file: File) => {
-    const glbUrl = URL.createObjectURL(file);
+    const name = file.name.toLowerCase();
+    const type = (file.type || '').toLowerCase();
+
+    const isGLB =
+      name.endsWith('.glb') ||
+      type === 'model/gltf-binary' ||
+      type === 'model/gltf+binary';
+
+    const isImage = type.startsWith('image/') ||
+      name.endsWith('.jpg') ||
+      name.endsWith('.jpeg') ||
+      name.endsWith('.png');
+
+    const objectUrl = URL.createObjectURL(file);
+
     set((state) => ({
       specimens: {
         ...state.specimens,
         [slotId]: {
           ...state.specimens[slotId],
           fileName: file.name,
-          glbUrl,
+          glbUrl: isGLB ? objectUrl : undefined,
+          imageUrl: isImage ? objectUrl : undefined,
           status: 'ready',
           joints: {}
         }
@@ -66,6 +98,7 @@ export const useFusionStore = create<FusionStore>((set) => ({
         [slotId]: {
           ...state.specimens[slotId],
           glbUrl,
+          imageUrl: undefined, // GLB를 명시적으로 세팅하면 이미지 URL은 해제
           status: 'ready'
         }
       }
@@ -74,10 +107,10 @@ export const useFusionStore = create<FusionStore>((set) => ({
 
   clearSpecimen: (slotId: SlotId) => {
     set((state) => {
-      // Revoke the object URL to prevent memory leaks
-      if (state.specimens[slotId].glbUrl) {
-        URL.revokeObjectURL(state.specimens[slotId].glbUrl!);
-      }
+      // ✅ 메모리 누수 방지: 생성했던 Object URL 해제
+      const { glbUrl, imageUrl } = state.specimens[slotId];
+      if (glbUrl) URL.revokeObjectURL(glbUrl);
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
 
       return {
         specimens: {
@@ -86,6 +119,9 @@ export const useFusionStore = create<FusionStore>((set) => ({
             id: `${slotId}-specimen`,
             slotId,
             status: 'empty',
+            glbUrl: undefined,
+            imageUrl: undefined,
+            fileName: undefined,
             joints: {}
           }
         }
@@ -125,7 +161,7 @@ export const useFusionStore = create<FusionStore>((set) => ({
 
   removeMarker: (slotId: SlotId, markerId: string) => {
     set((state) => {
-      const newJoints = { ...state.specimens[slotId].joints };
+      const newJoints = { ...(state.specimens[slotId].joints || {}) };
       delete newJoints[markerId];
       return {
         specimens: {
@@ -137,5 +173,29 @@ export const useFusionStore = create<FusionStore>((set) => ({
         }
       };
     });
+  },
+
+  // === 결과 모달 상태/액션 구현 ===
+  resultModalOpen: false,
+  resultPayload: undefined,
+
+  openResultModal: (payload) => set({ resultModalOpen: true, resultPayload: payload }),
+
+  closeResultModal: () => set({ resultModalOpen: false, resultPayload: undefined }),
+
+  // 기본 저장 동작: GLB 있으면 GLB 다운로드, 없으면 프리뷰 이미지 다운로드
+  saveResult: () => {
+    const p = get().resultPayload;
+    if (!p) return;
+
+    const pick = p.resultGlbUrl || p.previewImageUrl;
+    if (!pick) return;
+
+    const a = document.createElement('a');
+    a.href = pick;
+    a.download = p.resultGlbUrl ? 'fusion_result.glb' : 'fusion_preview.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 }));

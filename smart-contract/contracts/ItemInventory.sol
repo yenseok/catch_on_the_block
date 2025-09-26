@@ -196,8 +196,8 @@ contract ItemInventory is Ownable {
             item.price
         );
 
-        // 아이템 상태 업데이트
-        item.available = false;
+        // 아이템 상태 업데이트 (무제한 판매이므로 available은 변경하지 않음)
+        // item.available = false;
         item.salesCount++;
         item.updatedAt = block.timestamp;
 

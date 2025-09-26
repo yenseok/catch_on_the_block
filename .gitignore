@@ -26,10 +26,6 @@ bin/
 # Backend specific
 /uploads/
 /mysql/
-*.sock
-*.pid
-*.err
-*.log
 /redis/
 **/mysql/
 NUL

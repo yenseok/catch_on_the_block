@@ -1,6 +1,7 @@
 package com.cob.twenty.domain.purchase.service;
 
 
+import com.cob.twenty.domain.purchase.dto.PurchaseCreateRequest;
 import com.cob.twenty.domain.purchase.dto.PurchaseCreateResponse;
 import com.cob.twenty.domain.purchase.entity.Purchase;
 
@@ -8,7 +9,7 @@ import java.util.List;
 
 public interface PurchaseService {
   // 구매 요청 처리
-  PurchaseCreateResponse createPurchase(Long itemId, Long buyerId);
+  PurchaseCreateResponse createPurchase(PurchaseCreateRequest request);
 
   // 구매자별 구매 내역 조회 (인벤토리)
   List<Purchase> getPurchasesByBuyer(Long buyerId);

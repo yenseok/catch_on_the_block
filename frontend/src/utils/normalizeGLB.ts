@@ -258,13 +258,13 @@ export function normalizeGLB(
 
   if (scalingBasis > 1e-6) {
     const scale = targetFootprint / scalingBasis;
-    const MIN_SCALE = 1.0;
-    const MAX_SCALE = 5.0;
+    const MIN_SCALE = 0.1;
+    const MAX_SCALE = 2.0;
     const clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
     sceneRoot.scale.setScalar(clampedScale);
     sceneRoot.updateWorldMatrix(true, true);
-    console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)})`);
+    console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)}), scalingBasis: ${scalingBasis.toFixed(3)}`);
   }
 
   // ==================== 3단계: 위치 정규화 (중심 + 실제 발바닥 바닥 고정) ====================

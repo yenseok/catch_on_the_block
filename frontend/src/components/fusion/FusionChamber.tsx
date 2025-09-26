@@ -40,7 +40,7 @@ declare global {
 }
 
 export const FusionChamber: React.FC = () => {
-  const { specimens, clearSpecimen, openResultModal } = useFusionStore();
+  const { specimens, clearSpecimen, openResultModal, jobId } = useFusionStore();
   const mountRef = useRef<HTMLDivElement>(null);
 
   console.log('FusionChamber - Component rendered, specimens:', specimens);
@@ -62,6 +62,8 @@ export const FusionChamber: React.FC = () => {
   const [markers, setMarkers] = useState<JointMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [isSendingKeypoints, setIsSendingKeypoints] = useState(false);
+  const [keypointError, setKeypointError] = useState<string | null>(null);
   const getCurrentKeypoint = useCallback(() => {
     const idx = markers.length;
     return KEYPOINTS_GUIDE[idx] ?? null;
@@ -837,6 +839,136 @@ export const FusionChamber: React.FC = () => {
     });
   }, [capturePreview, openResultModal, markers.length, specimens.left.status, specimens.right.status]);
 
+  // [FUSION-INTEGRATION-2-START]
+  // Helper: Convert GLB URL to base64
+  const glbUrlToBase64 = useCallback(async (glbUrl: string): Promise<string> => {
+    try {
+      const response = await fetch(glbUrl);
+      if (!response.ok) throw new Error(`Failed to fetch GLB: ${response.statusText}`);
+      const blob = await response.blob();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result as string;
+          // Remove data:application/octet-stream;base64, prefix
+          const base64 = result.split(',')[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    } catch (error) {
+      console.error('Error converting GLB to base64:', error);
+      throw error;
+    }
+  }, []);
+
+  // Helper: Send keypoints to API
+  const sendKeypointsToAPI = useCallback(async () => {
+    if (!jobId) {
+      throw new Error('No jobId available. Please upload images first.');
+    }
+
+    setIsSendingKeypoints(true);
+    setKeypointError(null);
+
+    try {
+      const leftSpecimen = specimens.left;
+      const rightSpecimen = specimens.right;
+
+      let glb1Base64 = '';
+      let glb2Base64 = '';
+
+      // Convert GLB URLs to base64
+      if (leftSpecimen.status === 'ready' && leftSpecimen.glbUrl) {
+        glb1Base64 = await glbUrlToBase64(leftSpecimen.glbUrl);
+      }
+      if (rightSpecimen.status === 'ready' && rightSpecimen.glbUrl) {
+        glb2Base64 = await glbUrlToBase64(rightSpecimen.glbUrl);
+      }
+
+      // Prepare keypoints JSON
+      const keypoints1Json = JSON.stringify({
+        markers: markers.map(m => ({
+          id: m.id,
+          name: m.name,
+          position: m.pos
+        }))
+      });
+      const keypoints2Json = keypoints1Json; // Same keypoints for both models for now
+
+      const payload = {
+        glb1Base64,
+        keypoints1Json,
+        glb2Base64,
+        keypoints2Json
+      };
+
+      const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`Keypoints API failed: ${response.status} ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log('Keypoints sent successfully:', result);
+
+      // Clear error and proceed to next step (polling)
+      setKeypointError(null);
+      return result;
+
+    } catch (error) {
+      console.error('Failed to send keypoints:', error);
+      const errorMsg = error instanceof Error ? error.message : 'Failed to send keypoints';
+      setKeypointError(errorMsg);
+      throw error;
+    } finally {
+      setIsSendingKeypoints(false);
+    }
+  }, [jobId, specimens, markers, glbUrlToBase64]);
+
+  // Updated combine handler with keypoints API integration
+  const handleCombineWithAPI = useCallback(async () => {
+    if (!jobId) {
+      setKeypointError('No jobId found. Please upload images first.');
+      return;
+    }
+
+    if (markers.length === 0) {
+      setKeypointError('Please add keypoint markers before combining.');
+      return;
+    }
+
+    try {
+      // Send keypoints to API
+      await sendKeypointsToAPI();
+
+      // Capture preview and open result modal for status polling
+      const preview = capturePreview();
+      openResultModal({
+        previewImageUrl: preview,
+        meta: {
+          markers: markers.length,
+          leftReady: specimens.left.status === 'ready',
+          rightReady: specimens.right.status === 'ready',
+          jobId,
+          ts: Date.now(),
+        },
+      });
+
+    } catch (error) {
+      console.error('Combine operation failed:', error);
+      // Error already set in sendKeypointsToAPI
+    }
+  }, [jobId, markers, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
+  // [FUSION-INTEGRATION-2-END]
+
   // Effect: Setup scene
   useEffect(() => {
     console.log('FusionChamber - useEffect called, setting up scene...');
@@ -984,15 +1116,15 @@ export const FusionChamber: React.FC = () => {
 
             {/* ✅ COMBINE 버튼 */}
             <button
-              onClick={handleCombine}
-              disabled={!(specimens.left.status === 'ready' || specimens.right.status === 'ready')}
+              onClick={handleCombineWithAPI}
+              disabled={!(specimens.left.status === 'ready' || specimens.right.status === 'ready') || isSendingKeypoints}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-                (specimens.left.status === 'ready' || specimens.right.status === 'ready')
+                (specimens.left.status === 'ready' || specimens.right.status === 'ready') && !isSendingKeypoints
                   ? 'border-emerald-400/60 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
                   : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
               }`}
             >
-              COMBINE
+              {isSendingKeypoints ? 'SENDING...' : 'COMBINE'}
             </button>
 
             <button
@@ -1066,7 +1198,29 @@ export const FusionChamber: React.FC = () => {
         <div className="text-emerald-400 font-mono text-xs">
           MARKERS: {markers.length}
         </div>
+        {jobId && (
+          <div className="text-emerald-400 font-mono text-xs">
+            JOB: {jobId.substring(0, 8)}...
+          </div>
+        )}
       </div>
+
+      {/* Error display */}
+      {keypointError && (
+        <div className="absolute top-16 left-4 right-4 bg-red-900/80 backdrop-blur-sm border border-red-400/60 rounded-lg p-3 z-30">
+          <div className="flex items-center justify-between">
+            <div className="text-red-300 font-mono text-xs">
+              ERROR: {keypointError}
+            </div>
+            <button
+              onClick={() => setKeypointError(null)}
+              className="text-red-400/70 hover:text-red-300 text-xs ml-2"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Depth slider for the most recently placed marker */}
       <div className="absolute bottom-4 left-4 z-20 bg-slate-900/85 backdrop-blur-sm border border-emerald-400/40 rounded-lg px-3 py-2 w-64">

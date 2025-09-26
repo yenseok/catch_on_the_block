@@ -13,10 +13,12 @@ interface FusionInventoryPanelProps {
 }
 
 export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
-  const { specimens, uploadMock, clearSpecimen } = useFusionStore();
+  const { specimens, uploadMock, clearSpecimen, setJobId } = useFusionStore();
   const specimen = specimens[slotId] as ExtendedSpecimen;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
@@ -38,16 +40,72 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   const isImageMime = (mime: string) => mime.startsWith('image/');
   const isGLBMime = (mime: string) => mime === 'model/gltf-binary' || mime === 'model/gltf+binary';
 
-  const handleFileUpload = (files: FileList | null) => {
-    if (!files) return;
+  // [FUSION-INTEGRATION-1-START]
+  const handleFileUpload = async (files: FileList | null) => {
+    if (!files || isUploading) return;
 
     const file = files[0];
-    if (file && isValidFile(file)) {
-      console.log(`FusionInventoryPanel - Uploading file for ${slotId}:`, file.name);
+    if (!file || !isValidFile(file)) {
+      setUploadError(`Invalid file type: ${file?.name}`);
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      // Get both files from store for API upload
+      const store = useFusionStore.getState();
+      const otherSlotId = slotId === 'left' ? 'right' : 'left';
+      const otherSpecimen = store.specimens[otherSlotId];
+
+      // First, update local state for immediate UI feedback
       uploadMock(slotId, file);
-      console.log(`FusionInventoryPanel - File uploaded successfully for ${slotId}`);
-    } else {
-      console.warn(`FusionInventoryPanel - Invalid file for ${slotId}:`, file?.name);
+
+      // If we have both files, send to API
+      if (otherSpecimen.status === 'ready') {
+        const formData = new FormData();
+
+        // Convert current file to the required format
+        const currentFile = new File([file], file.name, { type: file.type });
+
+        // We need to recreate the other file from the specimen data
+        // For now, we'll store the original file data in the specimen
+        // This is a limitation - we need to modify the store to keep original File objects
+
+        if (slotId === 'left') {
+          formData.append('image1', currentFile);
+          // For now, skip the second image until we have both files properly
+        } else {
+          formData.append('image2', currentFile);
+          // For now, skip the first image until we have both files properly
+        }
+
+        const response = await fetch('/api/inventory/fusion/upload', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error(`Upload failed: ${response.status} ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        const { jobId, statusUrl } = result;
+
+        // Store jobId in the fusion store for later use
+        setJobId(jobId);
+        console.log('Upload successful, jobId:', jobId);
+
+      } else {
+        console.log('Waiting for second file before API upload');
+      }
+
+    } catch (error) {
+      console.error('Upload error:', error);
+      setUploadError(error instanceof Error ? error.message : 'Upload failed');
+    } finally {
+      setIsUploading(false);
     }
 
     // Reset input value
@@ -55,6 +113,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
       fileInputRef.current.value = '';
     }
   };
+  // [FUSION-INTEGRATION-1-END]
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     handleFileUpload(e.target.files);
@@ -95,14 +154,14 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         <div className="flex gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
-            disabled={specimen.status === 'ready'}
+            disabled={specimen.status === 'ready' || isUploading}
             className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-              specimen.status === 'ready'
+              specimen.status === 'ready' || isUploading
                 ? 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
                 : 'border-emerald-400/60 bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20'
             }`}
           >
-            {specimen.status === 'ready' ? 'LOADED' : 'UPLOAD GLB / IMAGE'}
+            {isUploading ? 'UPLOADING...' : specimen.status === 'ready' ? 'LOADED' : 'UPLOAD GLB / IMAGE'}
           </button>
 
           {specimen.status === 'ready' && (
@@ -188,15 +247,22 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
             </div>
             <div className="flex items-center space-x-2">
               <div className={`w-2 h-2 rounded-full ${
-                specimen.status === 'ready'
+                isUploading
+                  ? 'bg-yellow-400 animate-pulse'
+                  : specimen.status === 'ready'
                   ? 'bg-emerald-400 animate-pulse'
                   : 'bg-gray-500'
               }`}></div>
               <div className="text-emerald-300/70 text-xs font-mono">
-                {specimen.status === 'ready' ? 'READY' : 'EMPTY'}
+                {isUploading ? 'UPLOADING' : specimen.status === 'ready' ? 'READY' : 'EMPTY'}
               </div>
             </div>
           </div>
+          {uploadError && (
+            <div className="mt-2 text-red-400 text-xs font-mono break-words">
+              ERROR: {uploadError}
+            </div>
+          )}
         </div>
       </div>
     </div>

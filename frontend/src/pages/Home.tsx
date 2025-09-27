@@ -51,9 +51,14 @@ export default function Home() {
 
   const transformApiToAsset = (item: ItemListResponse): Asset => {
     // console.log("🔍 Home.tsx - 원본 modelFileUrl:", item.modelFileUrl);
-    const fullUrl = item.modelFileUrl
-      ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
-      : "";
+
+    // modelFileUrl이 이미 완전한 URL인지 확인
+    const fullUrl = item.modelFileUrl && item.modelFileUrl.startsWith("http")
+      ? item.modelFileUrl
+      : item.modelFileUrl
+        ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
+        : "";
+
     // console.log("🔍 Home.tsx - 변환된 fullUrl:", fullUrl);
 
     return {
@@ -90,6 +95,7 @@ export default function Home() {
 
       // 실제 API 호출 (주석 처리)
       const response = await itemApi.getAllItem(sortBy);
+      console.log("상품 목록 조회입니다:", response);
       if (response.result && Array.isArray(response.result)) {
         return response.result.map(transformApiToAsset);
       } else {

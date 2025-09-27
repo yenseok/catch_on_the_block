@@ -46,7 +46,14 @@ export default function ItemDetailPage() {
       const response = await itemApi.getItemById(Number(id));
 
       if (response?.result) {
-        setItem(response.result);
+        const itemData = response.result;
+        // modelFileUrl에 백엔드 베이스 URL 추가
+        setItem({
+          ...itemData,
+          modelFileUrl: itemData.modelFileUrl
+            ? `${import.meta.env.VITE_FILE_BASE_URL}${itemData.modelFileUrl}`
+            : ""
+        });
       } else {
         throw new Error("Item not found");
       }
@@ -165,7 +172,7 @@ export default function ItemDetailPage() {
             >
               <div className="aspect-square bg-slate-900/60 rounded-lg overflow-hidden">
                 <GLBViewer
-                  glbUrl={item.modelFileUrl}
+                  glbUrl={item.modelFileUrl || ""}
                   width="100%"
                   height="100%"
                   autoRotate={true}

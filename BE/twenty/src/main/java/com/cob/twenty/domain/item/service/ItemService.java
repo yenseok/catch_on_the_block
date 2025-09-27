@@ -15,6 +15,9 @@ public interface ItemService {
   // 상품 상세 조회
   Item getItemById(Long itemId);
 
+  // 판매자 이름 조회
+  String getSellernName(Long sellerId);
+
   // 상품 삭제
   boolean deleteItem(Long itemId, Long sellerId);
 

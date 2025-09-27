@@ -143,29 +143,6 @@ public class ItemController {
     }
   }
 
-  @PutMapping("/{id}/availability")
-  public ResponseEntity<ApiResponse<String>> toggleItemAvailability(
-    @PathVariable Long id,
-    @RequestParam Long sellerId,
-    @RequestParam Boolean available) {
-    try {
-      boolean success = itemService.updateItemAvailability(id, sellerId, available);
-
-      if (success) {
-        String message = available ? "상품이 활성화되었습니다." : "상품이 비활성화되었습니다.";
-        return ResponseEntity.ok(ApiResponse.success(message, null));
-      } else {
-        return ResponseEntity.badRequest().body(ApiResponse.error("상품 상태 변경에 실패했습니다."));
-      }
-
-    } catch (IllegalArgumentException e) {
-      return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-
-    } catch (Exception e) {
-      return ResponseEntity.internalServerError()
-        .body(ApiResponse.error("상품 상태 변경 중 오류가 발생했습니다: " + e.getMessage()));
-    }
-  }
 
   @PatchMapping("/{id}/delete")
   public ResponseEntity<ApiResponse<String>> deleteItem(@PathVariable Long id, HttpSession session) {

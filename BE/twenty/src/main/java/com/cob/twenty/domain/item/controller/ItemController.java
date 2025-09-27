@@ -5,9 +5,11 @@ import com.cob.twenty.domain.item.dto.ItemRegisterRequest;
 import com.cob.twenty.domain.item.dto.ItemResponse;
 import com.cob.twenty.domain.item.entity.Item;
 import com.cob.twenty.domain.item.service.ItemService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,8 +38,10 @@ public class ItemController {
       // 상품 등록
       Item registeredItem = itemService.registerItem(item);
 
+      String sellerName = itemService.getSellernName(item.getSellerId());
+
       // Entity를 Response Dto로 변환
-      ItemResponse response = ItemResponse.toDto(registeredItem);
+      ItemResponse response = ItemResponse.toDto(registeredItem, sellerName);
 
       return ResponseEntity.ok(ApiResponse.success("상품이 성공적으로 등록되었습니다.", response));
 
@@ -56,7 +60,10 @@ public class ItemController {
         List<Item> items = itemService.getAllItems(sortBy);
 
         List<ItemResponse> responses = items.stream()
-            .map(ItemResponse::toDto)
+            .map(item -> {
+              String sellerName = itemService.getSellernName(item.getSellerId());
+              return ItemResponse.toDto(item, sellerName);
+            })
             .toList();
 
         return ResponseEntity.ok(ApiResponse.success("최신순으로 상품 목록을 조회했습니다.", responses));
@@ -64,7 +71,10 @@ public class ItemController {
         List<Item> items = itemService.getAllItems(sortBy);
 
         List<ItemResponse> responses = items.stream()
-            .map(ItemResponse::toDto)
+            .map(item -> {
+              String sellerName = itemService.getSellernName(item.getSellerId());
+              return ItemResponse.toDto(item, sellerName);
+            })
             .toList();
 
         return ResponseEntity.ok(ApiResponse.success("판매량순으로 상품 목록을 조회했습니다.", responses));
@@ -86,8 +96,9 @@ public class ItemController {
   ) {
     try {
       Item item = itemService.getItemById(id);
+      String sellerName = itemService.getSellernName(item.getSellerId());
 
-      ItemResponse response = ItemResponse.toDto(item);
+      ItemResponse response = ItemResponse.toDto(item, sellerName);
 
       return ResponseEntity.ok(ApiResponse.success("상품 정보를 성공적으로 조회했습니다.", response));
 
@@ -127,9 +138,14 @@ public class ItemController {
   }
 
   @DeleteMapping("/{id}")
-  public ResponseEntity<ApiResponse<String>> deleteItem(@PathVariable Long id,
-      @RequestParam Long sellerId) {
+  public ResponseEntity<ApiResponse<String>> deleteItem(@PathVariable Long id, HttpSession session) {
     try {
+      Long sellerId = (Long) session.getAttribute("userId");
+      if (sellerId == null) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(ApiResponse.error("로그인이 필요합니다."));
+      }
+
       boolean isDeleted = itemService.deleteItem(id, sellerId);
 
       if (isDeleted) {

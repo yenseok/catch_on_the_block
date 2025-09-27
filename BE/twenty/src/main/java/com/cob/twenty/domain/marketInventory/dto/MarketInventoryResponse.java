@@ -15,17 +15,8 @@ public class MarketInventoryResponse {
   private String itemExplanation;
   private String modelFileUrl;
   private Long sellerId;
+  private String sellerName;
+  private Long price;
   private LocalDateTime purchasedAt;
 
-  public static MarketInventoryResponse toDto(MarketInventory marketInventory){
-    return MarketInventoryResponse.builder()
-      .id(marketInventory.getId())
-      .itemId(marketInventory.getItemId())
-      .itemName(marketInventory.getItem().getName())
-      .itemExplanation(marketInventory.getItem().getExplanation())
-      .modelFileUrl(marketInventory.getItem().getModelFileUrl())
-      .sellerId(marketInventory.getUserId())
-      .purchasedAt(marketInventory.getPurchasedAt())
-      .build();
-  }
 }

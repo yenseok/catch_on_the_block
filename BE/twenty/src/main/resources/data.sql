@@ -20,33 +20,3 @@ INSERT INTO items (name, explanation, price, available, seller_id, registered_at
 ('Combat Rifle', 'Military-grade rifle model with detailed textures and tactical accessories.', 75, true, 1, NOW(), NOW(), 15, '/storage/models/rifle.glb'),
 ('Magic Staff', 'Enchanted wizard staff with mystical gems and magical particle effects.', 140, true, 5, NOW(), NOW(), 6, '/storage/models/staff.glb'),
 ('Knight Sword', 'Medieval knight sword with ornate handle and battle-worn blade details.', 95, true, 2, NOW(), NOW(), 9, '/storage/models/sword.glb');
-
-
-INSERT INTO purchases (item_id, buyer_id, seller_id, price, created_at, updated_at, completed_at) VALUES
-(1, 2, 1, 120, NOW(), NOW(), NOW()),
-(4, 3, 1, 90, NOW(), NOW(), NOW()),
-(2, 4, 2, 85, NOW(), NOW(), NOW()),
-(3, 5, 3, 150, NOW(), NOW(), NOW()),
-(5, 1, 4, 200, NOW(), NOW(), NOW()),
-(6, 2, 2, 110, NOW(), NOW(), NOW()),
-(7, 4, 5, 300, NOW(), NOW(), NOW()),
-(8, 5, 3, 180, NOW(), NOW(), NOW()),
-(10, 3, 1, 75, NOW(), NOW(), NOW()),
-(11, 1, 5, 140, NOW(), NOW(), NOW()),
-(12, 2, 2, 95, NOW(), NOW(), NOW()),
-(4, 4, 1, 90, NOW(), NOW(), NOW());
-
--- Insert sample market inventory (items purchased by users)
-INSERT INTO market_inventory (user_id, item_id, purchase_id, purchased_at) VALUES
-(2, 1, 1, NOW()),
-(3, 4, 2, NOW()),
-(4, 2, 3, NOW()),
-(5, 3, 4, NOW()),
-(1, 5, 5, NOW()),
-(2, 6, 6, NOW()),
-(4, 7, 7, NOW()),
-(5, 8, 8, NOW()),
-(3, 10, 9, NOW()),
-(1, 11, 10, NOW()),
-(2, 12, 11, NOW()),
-(4, 4, 12, NOW());

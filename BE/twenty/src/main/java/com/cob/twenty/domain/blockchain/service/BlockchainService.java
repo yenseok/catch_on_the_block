@@ -24,14 +24,8 @@ public class BlockchainService {
     @Value("${blockchain.admin.address}")
     private String adminAddress;
 
-    @Value("${blockchain.contracts.token:}")
-    private String tokenContractAddress;
-
-    @Value("${blockchain.contracts.item-inventory:}")
-    private String itemInventoryContractAddress;
-
-    @Value("${blockchain.contracts.escrow:}")
-    private String escrowContractAddress;
+    @Value("${blockchain.contracts.purchase-record}")
+    private String purchaseRecordContractAddress;
 
     /**
      * 지갑 주소의 ETH 잔액 조회
@@ -61,24 +55,10 @@ public class BlockchainService {
     }
 
     /**
-     * 토큰 컨트랙트 주소 조회
+     * PurchaseRecord 컨트랙트 주소 조회
      */
-    public String getTokenContractAddress() {
-        return tokenContractAddress;
-    }
-
-    /**
-     * ItemInventory 컨트랙트 주소 조회
-     */
-    public String getItemInventoryContractAddress() {
-        return itemInventoryContractAddress;
-    }
-
-    /**
-     * Escrow 컨트랙트 주소 조회
-     */
-    public String getEscrowContractAddress() {
-        return escrowContractAddress;
+    public String getPurchaseRecordContractAddress() {
+        return purchaseRecordContractAddress;
     }
 
     /**
@@ -113,9 +93,7 @@ public class BlockchainService {
         status.append("Connected: ").append(isConnected()).append("\n");
         status.append("Network ID: ").append(getNetworkId()).append("\n");
         status.append("Admin Address: ").append(adminAddress).append("\n");
-        status.append("Token Contract: ").append(tokenContractAddress.isEmpty() ? "Not Set" : tokenContractAddress).append("\n");
-        status.append("ItemInventory Contract: ").append(itemInventoryContractAddress.isEmpty() ? "Not Set" : itemInventoryContractAddress).append("\n");
-        status.append("Escrow Contract: ").append(escrowContractAddress.isEmpty() ? "Not Set" : escrowContractAddress);
+        status.append("PurchaseRecord Contract: ").append(purchaseRecordContractAddress.isEmpty() ? "Not Set" : purchaseRecordContractAddress);
         return status.toString();
     }
 }

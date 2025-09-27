@@ -19,7 +19,6 @@ import java.time.LocalDateTime;
 public class Purchase {
 
   @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
 

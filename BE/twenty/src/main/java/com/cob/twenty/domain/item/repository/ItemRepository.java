@@ -29,10 +29,6 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
   @Query("UPDATE Item i SET i.available = false, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId AND i.sellerId = :sellerId")
   int softDeleteByIdAndSeller(@Param("itemId") Long itemId, @Param("sellerId") Long sellerId);
 
-  @Modifying
-  @Query("UPDATE Item i SET i.available = :available, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId")
-  void updateAvailable(@Param("itemId") Long itemId,
-                       @Param("available") Boolean available);
 
   @Modifying
   @Query("UPDATE Item i SET i.salesCount = i.salesCount + 1, i.updatedAt = CURRENT_TIMESTAMP WHERE i.id = :itemId")

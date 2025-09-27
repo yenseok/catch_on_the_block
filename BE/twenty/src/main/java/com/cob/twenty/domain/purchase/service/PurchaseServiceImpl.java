@@ -10,6 +10,8 @@ import com.cob.twenty.domain.item.repository.ItemRepository;
 import com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
+import com.cob.twenty.domain.blockchain.service.WalletService;
+import com.cob.twenty.domain.blockchain.service.PurchaseRecordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,8 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final PurchaseRepository purchaseRepository;
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
+  private final WalletService walletService;
+  private final PurchaseRecordService purchaseRecordService;
   private final MarketInventoryRepository marketInventoryRepository;
 
   @Override
@@ -35,20 +39,41 @@ public class PurchaseServiceImpl implements PurchaseService {
     // 1. 아이템 및 구매자가 존재하는지 기본 검증
     validatePurchaseRequest(itemId, buyerId);
 
-    // 2. 아이템 정보 조회
+    // 2. 아이템 및 사용자 정보 조회
     Item item = itemRepository.findById(itemId)
         .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
+    User buyer = userRepository.findById(buyerId)
+        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다"));
+
+    // 3. 아이템 구매 가능 여부 확인
     if (!item.getAvailable()) {
-      throw new IllegalArgumentException("구매할 수 없는 상품입니다");
+      throw new IllegalArgumentException("구매할 수 없는 아이템입니다");
     }
 
-    if (item.getSellerId().equals(buyerId)) {
-      throw new IllegalArgumentException("자신의 상품은 구매할 수 없습니다");
+    // 4. 구매자 잔액 확인 및 차감
+    if (!walletService.deductUserBalance(buyerId, item.getPrice())) {
+      throw new IllegalArgumentException("잔액이 부족합니다");
     }
 
-    // 3. Purchase 엔티티 생성 및 저장
+    // 5. 블록체인에 구매 기록 먼저 저장하고 purchaseId 받아오기
+    Long blockchainPurchaseId;
+    try {
+      blockchainPurchaseId = purchaseRecordService.recordPurchaseAndGetId(
+          itemId,
+          buyerId,
+          item.getSellerId(),
+          item.getPrice(),
+          item.getName()
+      );
+    } catch (Exception e) {
+      log.error("Failed to record purchase on blockchain: {}", e.getMessage());
+      throw new RuntimeException("블록체인 구매 기록 실패", e);
+    }
+
+    // 6. 블록체인에서 받은 purchaseId로 DB에 구매 기록 생성
     Purchase purchase = Purchase.builder()
+        .id(blockchainPurchaseId)  // 블록체인 purchaseId를 DB ID로 사용
         .itemId(itemId)
         .buyerId(buyerId)
         .sellerId(item.getSellerId())
@@ -57,18 +82,21 @@ public class PurchaseServiceImpl implements PurchaseService {
 
     purchase = purchaseRepository.save(purchase);
 
-    // 4. 아이템 판매 횟수 증가
+    // 7. 판매자에게 수익 지급
+    walletService.payoutToSeller(item.getSellerId(), item.getPrice());
+
+    // 8. 아이템 판매량 증가
     item.incrementSalesCount();
     itemRepository.save(item);
 
-    // 5. 마켓 인벤토리에 구매 아이템 추가
-    MarketInventory marketInventory = MarketInventory.builder()
+    // 9. 구매자 인벤토리에 추가
+    MarketInventory inventory = MarketInventory.builder()
         .userId(buyerId)
         .itemId(itemId)
         .purchaseId(purchase.getId())
         .purchasedAt(LocalDateTime.now())
         .build();
-    marketInventoryRepository.save(marketInventory);
+    marketInventoryRepository.save(inventory);
 
     log.info("Purchase created successfully: purchaseId={}, itemId={}, buyerId={}",
         purchase.getId(), itemId, buyerId);

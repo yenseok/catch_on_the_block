@@ -2,9 +2,8 @@ package com.cob.twenty.domain.blockchain.controller;
 
 import com.cob.twenty.common.response.ApiResponse;
 import com.cob.twenty.domain.blockchain.service.BlockchainService;
-import com.cob.twenty.domain.blockchain.service.EscrowService;
 import com.cob.twenty.domain.blockchain.service.WalletService;
-import com.cob.twenty.domain.blockchain.service.ContractService;
+import com.cob.twenty.domain.blockchain.service.PurchaseRecordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -18,9 +17,8 @@ import java.math.BigInteger;
 public class BlockchainController {
 
     private final BlockchainService blockchainService;
-    private final EscrowService escrowService;
     private final WalletService walletService;
-    private final ContractService contractService;
+    private final PurchaseRecordService purchaseRecordService;
 
     /**
      * 블록체인 연결 상태 확인
@@ -41,12 +39,18 @@ public class BlockchainController {
     }
 
     /**
-     * 에스크로 시스템 상태 확인
+     * 구매 기록 시스템 상태 확인
      */
-    @GetMapping("/escrow/status")
-    public ApiResponse<String> getEscrowStatus() {
-        String status = escrowService.getEscrowStatus();
-        return ApiResponse.success("Escrow system status retrieved successfully", status);
+    @GetMapping("/purchase-record/status")
+    public ApiResponse<String> getPurchaseRecordStatus() {
+        try {
+            BigInteger totalPurchases = purchaseRecordService.getTotalPurchases();
+            String status = "Total purchases recorded on blockchain: " + totalPurchases;
+            return ApiResponse.success("Purchase record system status retrieved successfully", status);
+        } catch (Exception e) {
+            log.error("Failed to get purchase record status: {}", e.getMessage());
+            return ApiResponse.error("Failed to get purchase record status: " + e.getMessage());
+        }
     }
 
     /**
@@ -81,72 +85,52 @@ public class BlockchainController {
     }
 
     /**
-     * 구매 거래 승인 (관리자 기능)
+     * 블록체인에서 구매 기록 조회
      */
-    @PostMapping("/escrow/approve/{purchaseId}")
-    public ApiResponse<String> approvePurchase(@PathVariable Long purchaseId) {
+    @GetMapping("/purchase-record/{purchaseId}")
+    public ApiResponse<String> getPurchaseRecord(@PathVariable Long purchaseId) {
         try {
-            escrowService.completePurchaseTransaction(purchaseId);
-            return ApiResponse.success("Purchase approved successfully",
-                "Purchase " + purchaseId + " has been completed");
-        } catch (Exception e) {
-            log.error("Failed to approve purchase {}: {}", purchaseId, e.getMessage());
-            return ApiResponse.error("Failed to approve purchase: " + e.getMessage());
-        }
-    }
+            var purchaseRecord = purchaseRecordService.getPurchaseFromBlockchain(purchaseId);
+            if (purchaseRecord == null) {
+                return ApiResponse.error("Purchase record not found on blockchain");
+            }
 
-    /**
-     * 구매 거래 환불 (관리자 기능)
-     */
-    @PostMapping("/escrow/refund/{purchaseId}")
-    public ApiResponse<String> refundPurchase(
-            @PathVariable Long purchaseId,
-            @RequestParam(defaultValue = "Admin refund") String reason) {
-        try {
-            escrowService.refundPurchaseTransaction(purchaseId, reason);
-            return ApiResponse.success("Purchase refunded successfully",
-                "Purchase " + purchaseId + " has been refunded. Reason: " + reason);
-        } catch (Exception e) {
-            log.error("Failed to refund purchase {}: {}", purchaseId, e.getMessage());
-            return ApiResponse.error("Failed to refund purchase: " + e.getMessage());
-        }
-    }
-
-    /**
-     * 블록체인에서 아이템 정보 조회
-     */
-    @GetMapping("/item/{itemId}")
-    public ApiResponse<String> getItemFromBlockchain(@PathVariable Long itemId) {
-        try {
-            var itemData = contractService.getItemFromBlockchain(itemId);
             String result = String.format(
-                "Item %d from blockchain:\n" +
-                "Name: %s\n" +
-                "Explanation: %s\n" +
+                "Purchase %d from blockchain:\n" +
+                "Item ID: %d\n" +
+                "Buyer ID: %d\n" +
+                "Seller ID: %d\n" +
                 "Price: %s CTB\n" +
-                "Available: %s\n" +
-                "Seller: %s\n" +
-                "Registered At: %s\n" +
-                "Updated At: %s\n" +
-                "Sales Count: %s\n" +
-                "GLB File Hash: %s\n" +
-                "Image URL: %s",
-                itemId,
-                itemData.component1(),
-                itemData.component2(),
-                itemData.component3(),
-                itemData.component4(),
-                itemData.component5(),
-                itemData.component6(),
-                itemData.component7(),
-                itemData.component8(),
-                itemData.component9(),
-                itemData.component10()
+                "Item Name: %s\n" +
+                "Timestamp: %s",
+                purchaseRecord.purchaseId,
+                purchaseRecord.itemId,
+                purchaseRecord.buyerId,
+                purchaseRecord.sellerId,
+                purchaseRecord.price,
+                purchaseRecord.itemName,
+                purchaseRecord.timestamp
             );
-            return ApiResponse.success("Item data retrieved from blockchain", result);
+            return ApiResponse.success("Purchase record retrieved from blockchain", result);
         } catch (Exception e) {
-            log.error("Failed to get item {} from blockchain: {}", itemId, e.getMessage());
-            return ApiResponse.error("Failed to get item from blockchain: " + e.getMessage());
+            log.error("Failed to get purchase record {} from blockchain: {}", purchaseId, e.getMessage());
+            return ApiResponse.error("Failed to get purchase record from blockchain: " + e.getMessage());
         }
     }
+
+    /**
+     * 사용자의 구매 내역 조회
+     */
+    @GetMapping("/purchase-record/user/{userId}")
+    public ApiResponse<String> getUserPurchaseRecords(@PathVariable Long userId) {
+        try {
+            var purchaseIds = purchaseRecordService.getUserPurchases(userId);
+            String result = "User " + userId + " purchase records: " + purchaseIds.toString();
+            return ApiResponse.success("User purchase records retrieved from blockchain", result);
+        } catch (Exception e) {
+            log.error("Failed to get user purchase records for {}: {}", userId, e.getMessage());
+            return ApiResponse.error("Failed to get user purchase records: " + e.getMessage());
+        }
+    }
+
 }

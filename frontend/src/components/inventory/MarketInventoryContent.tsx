@@ -5,11 +5,24 @@ import { GLBViewer } from "../../utils/GLBViewer";
 import { marketInventoryApi } from "../../api/marketInventoryApi";
 // import { fetchAssets } from "../../utils/mockAssets";
 
+// 백엔드 응답 인터페이스
+interface PurchasedItemResponse {
+  id: number;
+  itemId: number;
+  itemName: string;
+  itemExplanation: string;
+  price: number;
+  sellerId: number;
+  sellerName: string;
+  modelFileUrl: string;
+  purchasedAt: string;
+}
+
 // 구매한 아이템 인터페이스
 interface PurchasedItem {
   id: number;
   name: string;
-  price: string;
+  price: number;
   sellerName: string;
   modelFileUrl: string;
   purchasedAt: string;
@@ -25,6 +38,8 @@ export default function MarketInventoryContent() {
   // 다운로드 버튼 클릭 핸들러
   const handleDownload = async (itemId: number, event: React.MouseEvent) => {
     event.stopPropagation(); // 카드 클릭 이벤트 방지
+
+    console.log("🔍 다운로드 요청 - itemId:", itemId, "타입:", typeof itemId);
 
     try {
       await marketInventoryApi.downloadItem(itemId);
@@ -55,14 +70,24 @@ export default function MarketInventoryContent() {
 
       // 실제 API 호출 (주석 처리)
       const response = await marketInventoryApi.getMarketInventory();
+      console.log("마켓인벤토리 목록 조회", response);
       if (response.success && Array.isArray(response.result)) {
-        // modelFileUrl에 백엔드 베이스 URL 추가
-        const itemsWithFullUrl = response.result.map((item: PurchasedItem) => ({
-          ...item,
-          modelFileUrl: item.modelFileUrl
-            ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}`
-            : "",
-        }));
+        // 백엔드 응답을 프론트엔드 형식으로 변환
+        const itemsWithFullUrl = response.result.map(
+          (item: PurchasedItemResponse) => {
+            const fullUrl = item.modelFileUrl
+              ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
+              : "";
+            return {
+              id: item.id,
+              name: item.itemName,
+              price: item.price,
+              sellerName: item.sellerName,
+              modelFileUrl: fullUrl,
+              purchasedAt: item.purchasedAt,
+            };
+          }
+        );
         setPurchasedItems(itemsWithFullUrl);
       } else {
         console.warn("Invalid API response:", response);

@@ -28,39 +28,38 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final PurchaseRepository purchaseRepository;
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
-  private final MarketInventoryRepository marketInventoryRepository;
   private final EscrowService escrowService;
 
   @Override
   @Transactional
-  public PurchaseCreateResponse createPurchase(PurchaseCreateRequest request) {
+  public PurchaseCreateResponse createPurchase(Long itemId, Long buyerId) {
     // 1. 기본 검증
-    validatePurchaseRequest(request);
+    validatePurchaseRequest(itemId, buyerId);
 
     // 2. 블록체인 기반 에스크로 거래 생성
     // 이 과정에서 구매자 잔액 확인/차감, Purchase 엔티티 생성, 아이템 상태 변경이 모두 처리됨
-    Long purchaseId = escrowService.createPurchaseTransaction(request.getItemId(), request.getBuyerId());
+    Long purchaseId = escrowService.createPurchaseTransaction(itemId, buyerId);
 
     // 3. 생성된 Purchase 조회
     Purchase purchase = purchaseRepository.findById(purchaseId)
         .orElseThrow(() -> new IllegalArgumentException("구매 생성에 실패했습니다"));
 
     // 4. 아이템 정보 조회
-    Item item = itemRepository.findById(request.getItemId())
+    Item item = itemRepository.findById(buyerId)
         .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
     log.info("Purchase created successfully with blockchain integration: purchaseId={}, itemId={}, buyerId={}",
-        purchaseId, request.getItemId(), request.getBuyerId());
+        purchaseId, itemId, buyerId);
 
     return PurchaseCreateResponse.toDto(purchase, item.getName(), item.getPrice());
   }
 
   // 아이템 및 구매자가 존재하는지 검증
-  private void validatePurchaseRequest(PurchaseCreateRequest request) {
-    if (request.getItemId() == null) {
+  private void validatePurchaseRequest(Long itemId, Long buyerId) {
+    if (itemId == null) {
       throw new IllegalArgumentException("아이템 ID는 필수입니다");
     }
-    if (request.getBuyerId() == null) {
+    if (buyerId == null) {
       throw new IllegalArgumentException("구매자 ID는 필수입니다");
     }
   }

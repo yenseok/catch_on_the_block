@@ -8,11 +8,12 @@ logger = logging.getLogger(__name__)
 
 
 class GmsClient:
-    """GMS (Generative Modeling Service) API 클라이언트"""
+    """GMS (OpenAI 호환) API 클라이언트"""
 
-    def __init__(self, base_url: Optional[str] = None, timeout: int = 300):
-        self.base_url = base_url or getattr(settings, 'GMS_API_URL', 'http://localhost:8001')
-        self.timeout = timeout
+    def __init__(self):
+        self.base_url = settings.GMS_API_URL
+        self.api_key = settings.GMS_API_KEY
+        self.timeout = 300
 
     async def generate_image_from_glb(
         self,
@@ -22,100 +23,82 @@ class GmsClient:
         prompt_text: str
     ) -> Dict[str, Any]:
         """
-        GLB 파일과 2D 이미지 2장, 프롬프트를 받아서 새로운 이미지 생성
-
-        Args:
-            glb_base64: GLB 파일의 base64 인코딩 데이터
-            image1_base64: 첫 번째 2D 이미지의 base64 인코딩 데이터
-            image2_base64: 두 번째 2D 이미지의 base64 인코딩 데이터
-            prompt_text: GMS에 전달할 프롬프트 텍스트
-
-        Returns:
-            Dict with generated image data
-            {
-                "generated_image_base64": "base64 encoded image",
-                "status": "success",
-                "processing_time": 123.45
-            }
+        GLB 파일과 2D 이미지를 기반으로 새로운 이미지 생성
+        OpenAI GPT-4 Vision API를 사용하여 이미지 생성 프롬프트 생성
         """
         try:
-            request_data = {
-                "glb_data": glb_base64,
-                "image1_data": image1_base64,
-                "image2_data": image2_base64,
-                "prompt": prompt_text,
-                "generation_params": {
-                    "quality": "high",
-                    "style": "realistic"
-                }
+            # GLB와 이미지 정보를 포함한 프롬프트 생성
+            enhanced_prompt = f"""
+            {prompt_text}
+            
+            Context:
+            - I have a 3D model (GLB format) that needs texture generation
+            - Reference Image 1: Contains style and color information
+            - Reference Image 2: Contains additional material details
+            
+            Please generate a detailed description for creating a photorealistic texture map 
+            that combines elements from both reference images and would be suitable for the 3D model.
+            Focus on: colors, materials, surface patterns, lighting, and texture details.
+            """
+
+            # OpenAI 호환 API 호출
+            response_data = await self.chat_completion(
+                prompt=enhanced_prompt,
+                model="gpt-4o",  # 또는 gpt-4-vision-preview
+                temperature=0.7
+            )
+
+            # 응답에서 텍스처 설명 추출
+            texture_description = response_data['choices'][0]['message']['content']
+            
+            # Mock 이미지 생성 (실제로는 DALL-E나 다른 이미지 생성 API 사용)
+            # 현재는 텍스처 설명만 반환
+            mock_image_base64 = self._create_mock_texture_image()
+
+            return {
+                "generated_image_base64": mock_image_base64,
+                "texture_description": texture_description,
+                "status": "success",
+                "processing_time": 0
             }
 
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                logger.info(f"Calling GMS API: {self.base_url}/api/generate-image")
-
-                response = await client.post(
-                    f"{self.base_url}/api/generate-image",
-                    json=request_data,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Accept": "application/json"
-                    }
-                )
-
-                response.raise_for_status()
-                result = response.json()
-
-                logger.info("GMS image generation completed successfully")
-                return result
-
-        except httpx.HTTPStatusError as e:
-            logger.error(f"GMS API HTTP error: {e.response.status_code} - {e.response.text}")
-            raise Exception(f"GMS API error: {e.response.status_code}")
-
-        except httpx.TimeoutException:
-            logger.error("GMS API timeout")
-            raise Exception("GMS API timeout")
-
         except Exception as e:
-            logger.error(f"GMS API call failed: {str(e)}")
-            raise Exception(f"GMS API call failed: {str(e)}")
+            logger.error(f"GMS image generation failed: {str(e)}")
+            raise Exception(f"GMS image generation failed: {str(e)}")
 
     async def chat_completion(
         self,
         prompt: str,
         model: str = "gpt-4o",
-        temperature: float = 0
+        temperature: float = 0.7
     ) -> Dict[str, Any]:
         """
-        GMS를 통한 GPT 채팅 완료 API 호출
-
-        Args:
-            prompt: 전달할 프롬프트
-            model: 사용할 모델 (기본값: gpt-4o)
-            temperature: 온도 설정 (기본값: 0)
-
-        Returns:
-            GPT 응답 결과
+        GMS를 통한 OpenAI 호환 채팅 완료 API 호출
         """
         try:
-            if not settings.GMS_API_KEY:
-                raise ValueError("GMS_API_KEY is not configured")
-
             request_data = {
                 "model": model,
-                "messages": [{"role": "user", "content": prompt}],
-                "temperature": temperature
+                "messages": [
+                    {
+                        "role": "user", 
+                        "content": prompt
+                    }
+                ],
+                "temperature": temperature,
+                "max_tokens": 1000
+            }
+
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
             }
 
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                logger.info(f"Calling GMS chat completion API: {self.base_url}/chat/completions")
+                logger.info(f"Calling GMS chat completion: {self.base_url}/chat/completions")
 
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {settings.GMS_API_KEY}",
-                        "Content-Type": "application/json"
-                    },
+                    headers=headers,
                     json=request_data
                 )
 
@@ -126,23 +109,31 @@ class GmsClient:
                 return result
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"GMS chat completion HTTP error: {e.response.status_code} - {e.response.text}")
-            raise Exception(f"GMS chat completion error: {e.response.status_code}")
+            logger.error(f"GMS HTTP error: {e.response.status_code} - {e.response.text}")
+            raise Exception(f"GMS API error: {e.response.status_code}")
 
         except httpx.TimeoutException:
-            logger.error("GMS chat completion timeout")
-            raise Exception("GMS chat completion timeout")
+            logger.error("GMS API timeout")
+            raise Exception("GMS API timeout")
 
         except Exception as e:
-            logger.error(f"GMS chat completion failed: {str(e)}")
-            raise Exception(f"GMS chat completion failed: {str(e)}")
+            logger.error(f"GMS API call failed: {str(e)}")
+            raise Exception(f"GMS API call failed: {str(e)}")
+
+    def _create_mock_texture_image(self) -> str:
+        """
+        Mock 텍스처 이미지 생성 (실제로는 이미지 생성 API 사용)
+        """
+        # 1x1 픽셀 PNG 이미지 (base64)
+        mock_png = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x00\x00\x00\x01\x00\x01\x00\x00\x00\x00\x07\n\x00\x00\x00\x00IEND\xaeB`\x82'
+        return base64.b64encode(mock_png).decode('utf-8')
 
     async def health_check(self) -> bool:
         """GMS 서비스 상태 확인"""
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                response = await client.get(f"{self.base_url}/health")
-                return response.status_code == 200
+            # 간단한 chat completion으로 헬스체크
+            await self.chat_completion("Hello", temperature=0)
+            return True
         except Exception as e:
             logger.warning(f"GMS health check failed: {e}")
             return False

@@ -5,8 +5,10 @@ import com.cob.twenty.domain.item.dto.ItemRegisterRequest;
 import com.cob.twenty.domain.item.dto.ItemResponse;
 import com.cob.twenty.domain.item.entity.Item;
 import com.cob.twenty.domain.item.service.ItemService;
+import com.cob.twenty.domain.item.service.FileUploadService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.math.BigInteger;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequiredArgsConstructor
@@ -27,13 +30,44 @@ import org.springframework.web.bind.annotation.RestController;
 public class ItemController {
 
   private final ItemService itemService;
+  private final FileUploadService fileUploadService;
 
   @PostMapping
   public ResponseEntity<ApiResponse<ItemResponse>> registerItem(
-    @Valid @RequestBody ItemRegisterRequest request) {
+      @RequestParam("name") String name,
+      @RequestParam("explanation") String explanation,
+      @RequestParam("price") BigInteger price,
+      @RequestParam("file") MultipartFile file,
+      HttpSession session) {
     try {
-      // DTO를 Entity로 변환
-      Item item = request.toEntity();
+      Long sellerId = (Long) session.getAttribute("userId");
+      if (sellerId == null) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(ApiResponse.error("로그인이 필요합니다."));
+      }
+
+      // 파일 검증
+      if (file.isEmpty()) {
+        return ResponseEntity.badRequest()
+            .body(ApiResponse.error("GLB 파일을 선택해주세요."));
+      }
+
+      if (!isGlbFile(file)) {
+        return ResponseEntity.badRequest()
+            .body(ApiResponse.error("GLB 파일만 업로드 가능합니다."));
+      }
+
+      // 파일 업로드
+      String fileUrl = fileUploadService.uploadGlbFile(file);
+
+      // Item 엔티티 생성
+      Item item = Item.builder()
+          .name(name)
+          .explanation(explanation)
+          .sellerId(sellerId)
+          .price(price)
+          .modelFileUrl(fileUrl)
+          .build();
 
       // 상품 등록
       Item registeredItem = itemService.registerItem(item);
@@ -47,8 +81,12 @@ public class ItemController {
 
     } catch (Exception e) {
       return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-
     }
+  }
+
+  private boolean isGlbFile(MultipartFile file) {
+    String filename = file.getOriginalFilename();
+    return filename != null && filename.toLowerCase().endsWith(".glb");
   }
 
   @GetMapping

@@ -15,6 +15,7 @@ module.exports = {
       gas: 6721975,
       gasPrice: 20000000000,
     },
+
     // local test
     local: {
       host: "127.0.0.1",
@@ -22,10 +23,14 @@ module.exports = {
       network_id: 5777,
     }
   },
-  // 나머지 설정들...
+
+
+  // Mocha test
   mocha: {
     timeout: 100000
   },
+
+  // compilers config
   compilers: {
     solc: {
       version: "0.8.21",
@@ -37,6 +42,7 @@ module.exports = {
       }
     }
   },
+
   plugins: [
     // 'truffle-plugin-verify' 
   ]

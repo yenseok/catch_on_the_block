@@ -91,40 +91,40 @@ public class ItemController {
 
   @GetMapping
   public ResponseEntity<ApiResponse<List<ItemResponse>>> getAllItems(
-      @RequestParam(value = "sortBy", defaultValue = "latest") String sortBy) {
+    @RequestParam(value = "sortBy", defaultValue = "latest") String sortBy) {
     try {
       // 최신순 조회 시 "latest"값 사용
       if ("latest".equals(sortBy)) {
         List<Item> items = itemService.getAllItems(sortBy);
 
         List<ItemResponse> responses = items.stream()
-            .map(item -> {
-              String sellerName = itemService.getSellernName(item.getSellerId());
-              return ItemResponse.toDto(item, sellerName);
-            })
-            .toList();
+          .map(item -> {
+            String sellerName = itemService.getSellernName(item.getSellerId());
+            return ItemResponse.toDto(item, sellerName);
+          })
+          .toList();
 
         return ResponseEntity.ok(ApiResponse.success("최신순으로 상품 목록을 조회했습니다.", responses));
       } else if ("sales".equals(sortBy)) {
         List<Item> items = itemService.getAllItems(sortBy);
 
         List<ItemResponse> responses = items.stream()
-            .map(item -> {
-              String sellerName = itemService.getSellernName(item.getSellerId());
-              return ItemResponse.toDto(item, sellerName);
-            })
-            .toList();
+          .map(item -> {
+            String sellerName = itemService.getSellernName(item.getSellerId());
+            return ItemResponse.toDto(item, sellerName);
+          })
+          .toList();
 
         return ResponseEntity.ok(ApiResponse.success("판매량순으로 상품 목록을 조회했습니다.", responses));
       }
 
       return ResponseEntity.badRequest()
-          .body(ApiResponse.error("지원하지 않는 정렬 옵션입니다."));
+        .body(ApiResponse.error("지원하지 않는 정렬 옵션입니다."));
 
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
-          .body(ApiResponse.error("상품 목록 조회 중 오류가 발생했습니다:" + e.getMessage()));
+        .body(ApiResponse.error("상품 목록 조회 중 오류가 발생했습니다:" + e.getMessage()));
 
     }
   }
@@ -142,20 +142,20 @@ public class ItemController {
 
     } catch (IllegalArgumentException e) {
       return ResponseEntity.badRequest()
-          .body(ApiResponse.error(e.getMessage()));
+        .body(ApiResponse.error(e.getMessage()));
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
-          .body(ApiResponse.error("상품 상세 조회 중 오류가 발생했습니다."));
+        .body(ApiResponse.error("상품 상세 조회 중 오류가 발생했습니다."));
 
     }
   }
 
   @PutMapping("/{id}/availability")
   public ResponseEntity<ApiResponse<String>> toggleItemAvailability(
-      @PathVariable Long id,
-      @RequestParam Long sellerId,
-      @RequestParam Boolean available) {
+    @PathVariable Long id,
+    @RequestParam Long sellerId,
+    @RequestParam Boolean available) {
     try {
       boolean success = itemService.updateItemAvailability(id, sellerId, available);
 
@@ -171,7 +171,7 @@ public class ItemController {
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
-          .body(ApiResponse.error("상품 상태 변경 중 오류가 발생했습니다: " + e.getMessage()));
+        .body(ApiResponse.error("상품 상태 변경 중 오류가 발생했습니다: " + e.getMessage()));
     }
   }
 
@@ -181,7 +181,7 @@ public class ItemController {
       Long sellerId = (Long) session.getAttribute("userId");
       if (sellerId == null) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-            .body(ApiResponse.error("로그인이 필요합니다."));
+          .body(ApiResponse.error("로그인이 필요합니다."));
       }
 
       boolean isDeleted = itemService.deleteItem(id, sellerId);
@@ -195,11 +195,11 @@ public class ItemController {
 
     } catch (IllegalArgumentException e) {
       return ResponseEntity.badRequest()
-          .body(ApiResponse.error(e.getMessage()));
+        .body(ApiResponse.error(e.getMessage()));
 
     } catch (Exception e) {
       return ResponseEntity.internalServerError()
-          .body(ApiResponse.error("상품 삭제 중 오류가 발생했습니다: " + e.getMessage()));
+        .body(ApiResponse.error("상품 삭제 중 오류가 발생했습니다: " + e.getMessage()));
 
     }
   }

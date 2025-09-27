@@ -49,17 +49,23 @@ export default function Home() {
     { id: 2, title: "HOT" },
   ];
 
-  const transformApiToAsset = (item: ItemListResponse): Asset => ({
-    id: item.id,
-    name: item.name,
-    price: item.price,
-    sellerName: item.sellerName,
-    salesCount: item.salesCount,
-    modelFileUrl: item.modelFileUrl
-      ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}`
-      : "",
-    registeredAt: item.registeredAt,
-  });
+  const transformApiToAsset = (item: ItemListResponse): Asset => {
+    // console.log("🔍 Home.tsx - 원본 modelFileUrl:", item.modelFileUrl);
+    const fullUrl = item.modelFileUrl
+      ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
+      : "";
+    // console.log("🔍 Home.tsx - 변환된 fullUrl:", fullUrl);
+
+    return {
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      sellerName: item.sellerName,
+      salesCount: item.salesCount,
+      modelFileUrl: fullUrl,
+      registeredAt: item.registeredAt,
+    };
+  };
 
   const fetchItemFromApi = async (
     sortBy: "latest" | "sales" = "latest"

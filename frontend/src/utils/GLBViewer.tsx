@@ -138,7 +138,7 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   const normalizedGlbUrl = useMemo(() => {
     // glbUrl이 없는 경우 빈 문자열 반환
     if (!glbUrl) {
-      return '';
+      return "";
     }
 
     // blob: URL이거나 이미 절대 경로로 시작하는 경우 그대로 사용

@@ -36,7 +36,7 @@ export default function ItemRegisterPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!file.name.toLowerCase().endsWith('.glb')) {
+      if (!file.name.toLowerCase().endsWith(".glb")) {
         setError("GLB 파일만 업로드 가능합니다.");
         return;
       }
@@ -64,10 +64,10 @@ export default function ItemRegisterPage() {
 
       // FormData 생성
       const submitData = new FormData();
-      submitData.append('name', formData.name);
-      submitData.append('explanation', formData.explanation);
-      submitData.append('price', formData.price.toString());
-      submitData.append('file', glbFile);
+      submitData.append("name", formData.name);
+      submitData.append("explanation", formData.explanation);
+      submitData.append("price", formData.price.toString());
+      submitData.append("file", glbFile);
 
       const response = await itemApi.registerItem(submitData);
 

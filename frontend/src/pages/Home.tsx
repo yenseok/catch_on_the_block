@@ -55,7 +55,9 @@ export default function Home() {
     price: item.price,
     sellerName: item.sellerName,
     salesCount: item.salesCount,
-    modelFileUrl: item.modelFileUrl ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}` : "",
+    modelFileUrl: item.modelFileUrl
+      ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}`
+      : "",
     registeredAt: item.registeredAt,
   });
 

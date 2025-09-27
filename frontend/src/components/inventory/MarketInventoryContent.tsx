@@ -61,7 +61,7 @@ export default function MarketInventoryContent() {
           ...item,
           modelFileUrl: item.modelFileUrl
             ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}`
-            : ""
+            : "",
         }));
         setPurchasedItems(itemsWithFullUrl);
       } else {

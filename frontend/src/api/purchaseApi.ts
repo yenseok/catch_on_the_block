@@ -23,5 +23,4 @@ export const purchaseApi = {
       console.error("❌ 내 거래 목록 조회 요청 Error:", error);
     }
   },
-
 };

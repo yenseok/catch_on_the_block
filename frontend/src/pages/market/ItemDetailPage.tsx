@@ -52,7 +52,7 @@ export default function ItemDetailPage() {
           ...itemData,
           modelFileUrl: itemData.modelFileUrl
             ? `${import.meta.env.VITE_FILE_BASE_URL}${itemData.modelFileUrl}`
-            : ""
+            : "",
         });
       } else {
         throw new Error("Item not found");
@@ -66,7 +66,10 @@ export default function ItemDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!item || !window.confirm("Are you sure you want to delete this item?")) {
+    if (
+      !item ||
+      !window.confirm("Are you sure you want to delete this item?")
+    ) {
       return;
     }
 
@@ -203,7 +206,9 @@ export default function ItemDetailPage() {
                 {/* 가격 */}
                 <div className="bg-emerald-400/10 border border-emerald-400/30 rounded-lg p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-emerald-400/60 font-mono text-sm">Price</span>
+                    <span className="text-emerald-400/60 font-mono text-sm">
+                      Price
+                    </span>
                     <span className="text-emerald-400 font-mono text-3xl font-bold">
                       {item.price} CTB
                     </span>
@@ -234,8 +239,12 @@ export default function ItemDetailPage() {
                     <span className="text-emerald-400/60 font-mono text-xs block mb-1">
                       STATUS
                     </span>
-                    <span className={`font-mono text-sm ${item.available ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {item.available ? 'AVAILABLE' : 'SOLD OUT'}
+                    <span
+                      className={`font-mono text-sm ${
+                        item.available ? "text-emerald-400" : "text-red-400"
+                      }`}
+                    >
+                      {item.available ? "AVAILABLE" : "SOLD OUT"}
                     </span>
                   </div>
                 </div>

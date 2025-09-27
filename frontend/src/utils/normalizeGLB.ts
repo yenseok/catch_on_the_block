@@ -26,7 +26,8 @@ export function findLowestVertexY(root: THREE.Object3D): number {
       const vertex = new THREE.Vector3();
 
       // 모든 버텍스를 확인 (너무 많으면 샘플링)
-      const sampleStep = positions.count > 10000 ? Math.ceil(positions.count / 5000) : 1;
+      const sampleStep =
+        positions.count > 10000 ? Math.ceil(positions.count / 5000) : 1;
 
       for (let i = 0; i < positions.count; i += sampleStep) {
         vertex
@@ -79,25 +80,60 @@ export function computeMeshWorldBox(root: THREE.Object3D): THREE.Box3 {
  * 여러 회전 후보를 테스트하여 가장 자연스러운 자세를 찾는 함수
  * **주요 수정 사항**: 임시 객체 생성 후 메모리 누수 방지를 위해 제거 로직 추가
  */
-export function chooseOptimalOrientation(root: THREE.Object3D): THREE.Quaternion {
+export function chooseOptimalOrientation(
+  root: THREE.Object3D
+): THREE.Quaternion {
   const originalQuaternion = root.quaternion.clone();
-  const createQuaternion = (euler: THREE.Euler) => new THREE.Quaternion().setFromEuler(euler);
+  const createQuaternion = (euler: THREE.Euler) =>
+    new THREE.Quaternion().setFromEuler(euler);
 
   const candidates = [
     originalQuaternion.clone(),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, 0, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, 0, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI / 2))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, -Math.PI / 2))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI, 0, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, Math.PI / 2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, -Math.PI / 2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(0, Math.PI, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, Math.PI / 2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(Math.PI / 2, -Math.PI / 2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, Math.PI / 2, 0))),
-    originalQuaternion.clone().multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, -Math.PI / 2, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(Math.PI / 2, 0, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(-Math.PI / 2, 0, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI / 2))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, 0, -Math.PI / 2))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(Math.PI, 0, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, 0, Math.PI))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, Math.PI / 2, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, -Math.PI / 2, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(0, Math.PI, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(createQuaternion(new THREE.Euler(Math.PI / 2, Math.PI / 2, 0))),
+    originalQuaternion
+      .clone()
+      .multiply(
+        createQuaternion(new THREE.Euler(Math.PI / 2, -Math.PI / 2, 0))
+      ),
+    originalQuaternion
+      .clone()
+      .multiply(
+        createQuaternion(new THREE.Euler(-Math.PI / 2, Math.PI / 2, 0))
+      ),
+    originalQuaternion
+      .clone()
+      .multiply(
+        createQuaternion(new THREE.Euler(-Math.PI / 2, -Math.PI / 2, 0))
+      ),
   ];
 
   let bestQuaternion = candidates[0];
@@ -138,7 +174,10 @@ export function chooseOptimalOrientation(root: THREE.Object3D): THREE.Quaternion
 /**
  * 특정 자세에 대한 점수를 계산하는 함수
  */
-function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number): number {
+function evaluateOrientationScore(
+  root: THREE.Object3D,
+  candidateIndex: number
+): number {
   const box = computeMeshWorldBox(root);
   const size = new THREE.Vector3();
   box.getSize(size);
@@ -153,12 +192,18 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
   const minY = box.min.y;
 
   const groundContact = 1 - Math.min(1, Math.abs(minY) / (height + 1e-6));
-  const uprightness = height > width ? height / width - 1 : -(width / height - 1);
+  const uprightness =
+    height > width ? height / width - 1 : -(width / height - 1);
   const centerY = (box.min.y + box.max.y) * 0.5;
   const normalizedCenterY = (centerY - box.min.y) / height;
-  const stability = normalizedCenterY < 0.6 ? 1 : Math.max(0, 1 - (normalizedCenterY - 0.6) * 2);
+  const stability =
+    normalizedCenterY < 0.6
+      ? 1
+      : Math.max(0, 1 - (normalizedCenterY - 0.6) * 2);
 
-  const forwardVector = new THREE.Vector3(0, 0, -1).applyQuaternion(root.quaternion);
+  const forwardVector = new THREE.Vector3(0, 0, -1).applyQuaternion(
+    root.quaternion
+  );
   const forwardFacing = Math.max(0, -forwardVector.z);
   const upVector = new THREE.Vector3(0, 1, 0).applyQuaternion(root.quaternion);
   const antiUpsideDown = upVector.y < -0.5 ? -20 : 0;
@@ -185,7 +230,8 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
     }
   });
 
-  const footLikeness = totalVertexCount > 0 ? bottomVertexCount / totalVertexCount : 0.5;
+  const footLikeness =
+    totalVertexCount > 0 ? bottomVertexCount / totalVertexCount : 0.5;
 
   const finalScore =
     groundContact * 10 +
@@ -229,13 +275,18 @@ export function normalizeGLB(
   // === Force consistent facing (-Z) with yaw-only and ensure Y-up ===
   {
     // Current forward projected onto XZ
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(sceneRoot.quaternion);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(
+      sceneRoot.quaternion
+    );
     fwd.y = 0; // remove pitch
     if (fwd.lengthSq() > 1e-8) {
       fwd.normalize();
       // desired forward on XZ is (0,0,-1)
       const yaw = Math.atan2(fwd.x, -fwd.z); // angle to rotate back to -Z
-      const yawCorr = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+      const yawCorr = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        -yaw
+      );
       sceneRoot.quaternion.premultiply(yawCorr);
       sceneRoot.updateWorldMatrix(true, true);
     }
@@ -243,7 +294,10 @@ export function normalizeGLB(
     // If up is inverted, flip around Z to keep feet on floor
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(sceneRoot.quaternion);
     if (up.y < 0) {
-      const flipZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
+      const flipZ = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 0, 1),
+        Math.PI
+      );
       sceneRoot.quaternion.premultiply(flipZ);
       sceneRoot.updateWorldMatrix(true, true);
     }
@@ -254,7 +308,9 @@ export function normalizeGLB(
   const sizeForScale = new THREE.Vector3();
   boxForScale.getSize(sizeForScale);
 
-  const scalingBasis = preferHeight ? sizeForScale.y : Math.max(sizeForScale.x, sizeForScale.z);
+  const scalingBasis = preferHeight
+    ? sizeForScale.y
+    : Math.max(sizeForScale.x, sizeForScale.z);
 
   if (scalingBasis > 1e-6) {
     const scale = targetFootprint / scalingBasis;

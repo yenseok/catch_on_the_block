@@ -1,0 +1,137 @@
+# Claude
+.claude/
+.claude/settings.local.json
+
+# ===== BACKEND (Spring Boot/Gradle) =====
+# Gradle
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Spring Tool Suite
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+# Backend specific
+/uploads/
+/mysql/
+/redis/
+**/mysql/
+NUL
+
+# ===== FRONTEND (Node.js/React/Vite) =====
+# Dependencies
+node_modules/
+jspm_packages/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Build outputs
+dist
+dist-ssr
+/build
+/out
+*.local
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage
+coverage/
+*.lcov
+
+# Cache
+.npm
+.cache
+.parcel-cache
+
+# Optional files
+.node_repl_history
+*.tgz
+.yarn-integrity
+
+# Framework specific
+.next
+.nuxt
+.vuepress/dist
+.serverless
+
+# ===== SMART CONTRACT =====
+# Hardhat/Solidity
+cache/
+artifacts/
+typechain-types/
+.secret
+
+# ===== IDE FILES =====
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+# VS Code
+.vscode/
+!.vscode/extensions.json
+.vscode-test
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# Other editors
+*.swp
+*.swo
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ===== OS FILES =====
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+ehthumbs.db
+Thumbs.db
+
+# ===== ENVIRONMENT & CONFIG =====
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.claude
+*.backup

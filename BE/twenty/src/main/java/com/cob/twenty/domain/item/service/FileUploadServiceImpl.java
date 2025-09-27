@@ -17,8 +17,8 @@ import java.util.UUID;
 @Slf4j
 public class FileUploadServiceImpl implements FileUploadService {
 
-    @Value("${file.input.glb.path:./storage/input/glb}")
-    private String uploadPath;
+    @Value("${storage.root:./storage}")
+    private String storageRoot;
 
     @Value("${custom.service.url:http://localhost:8080}")
     private String baseUrl;
@@ -26,19 +26,23 @@ public class FileUploadServiceImpl implements FileUploadService {
     @Override
     public String uploadGlbFile(MultipartFile file) {
         try {
+          // 1. 고유한 파일명 생성
             String filename = generateUniqueFilename(file.getOriginalFilename());
-            Path uploadDir = Paths.get(uploadPath);
+            // 2. 업로드 디렉토리 준비 (storage/models)
+            Path uploadDir = Paths.get(storageRoot, "models");
 
             if (!Files.exists(uploadDir)) {
-                Files.createDirectories(uploadDir);
+                Files.createDirectories(uploadDir); // 디렉토리가 없으면 생성
             }
 
+            // 3. 실제 파일을 디스크에 저장
             Path filePath = uploadDir.resolve(filename);
             Files.copy(file.getInputStream(), filePath);
 
             log.info("GLB 파일 업로드 완료: {}", filePath);
 
-            return baseUrl + "/storage/input/glb/" + filename;
+            // 4. 접근 가능한 URL 반환
+            return baseUrl + "/storage/models/" + filename;
 
         } catch (IOException e) {
             log.error("파일 업로드 실패: {}", e.getMessage());

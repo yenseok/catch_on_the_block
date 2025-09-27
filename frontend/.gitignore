@@ -26,5 +26,8 @@ dist-ssr
 *.sln
 *.sw?
 
-
-.claude/settings.local.json
+.claude/
+.BE/
+.claude/settings.local.json.DS_Store
+BE/
+.claude/

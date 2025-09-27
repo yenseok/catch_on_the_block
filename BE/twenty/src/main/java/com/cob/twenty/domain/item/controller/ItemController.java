@@ -96,9 +96,8 @@ public class ItemController {
   ) {
     try {
       Item item = itemService.getItemById(id);
-      String sellerName = itemService.getSellernName(item.getSellerId());
 
-      ItemResponse response = ItemResponse.toDto(item, sellerName);
+      ItemResponse response = ItemResponse.toDto(item);
 
       return ResponseEntity.ok(ApiResponse.success("상품 정보를 성공적으로 조회했습니다.", response));
 

@@ -29,7 +29,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { useFusionStore, type JointMarker } from '../../stores/fusionStore';
+import { useFusionStore, type JointMarker, type SlotId } from '../../stores/fusionStore';
 import { normalizeGLB } from '../../utils/normalizeGLB';
 
 // Type declaration for window.gc
@@ -62,6 +62,10 @@ export const FusionChamber: React.FC = () => {
   const [markers, setMarkers] = useState<JointMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  // [SEQUENTIAL-RIG-START] active slot + post-export flag
+  const [activeSlot, setActiveSlot] = useState<SlotId>('left');
+  const [postExportPendingSwitch, setPostExportPendingSwitch] = useState(false);
+  // [SEQUENTIAL-RIG-END]
   const [isSendingKeypoints, setIsSendingKeypoints] = useState(false);
   const [keypointError, setKeypointError] = useState<string | null>(null);
   const getCurrentKeypoint = useCallback(() => {
@@ -87,6 +91,40 @@ export const FusionChamber: React.FC = () => {
   const getLoadedModelRoots = useCallback((): THREE.Object3D[] => {
     return Array.from(loadedModelsRef.current.values());
   }, []);
+
+  // [SEQUENTIAL-RIG-START] helpers for active-slot visibility and camera framing
+  const applyActiveVisibility = useCallback(() => {
+    const leftObj = loadedModelsRef.current.get('left');
+    const rightObj = loadedModelsRef.current.get('right');
+    if (leftObj) leftObj.visible = (activeSlot === 'left');
+    if (rightObj) rightObj.visible = (activeSlot === 'right');
+    sceneRef.current?.updateMatrixWorld(true);
+  }, [activeSlot]);
+
+  const focusActiveModel = useCallback(() => {
+    const obj = loadedModelsRef.current.get(activeSlot);
+    if (!obj || !cameraRef.current || !orbitControlsRef.current) return;
+    const cam = cameraRef.current;
+    const controls = orbitControlsRef.current;
+
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const maxSize = Math.max(size.x, size.y, size.z);
+    const fov = (cam.fov * Math.PI) / 180;
+    const dist = (maxSize / 2) / Math.tan(fov / 2);
+
+    cam.position.copy(center.clone().add(new THREE.Vector3(0, size.y * 0.2, dist * 1.25)));
+    cam.near = Math.max(0.01, dist / 100);
+    cam.far = Math.max(cam.far, dist * 50);
+    cam.updateProjectionMatrix();
+    controls.target.copy(center);
+    controls.update();
+  }, [activeSlot]);
+  // [SEQUENTIAL-RIG-END]
 
   const getSceneBounds = useCallback(() => {
     const roots = getLoadedModelRoots();
@@ -508,6 +546,8 @@ export const FusionChamber: React.FC = () => {
         (model as any).userData = { ...(model as any).userData, sourceUrl: glbUrl };
         loadedModelsRef.current.set(slotId, model);
         console.log(`FusionChamber - Model added to scene for ${slotId}`);
+        // [SEQUENTIAL-RIG] honor active slot visibility
+        model.visible = (slotId === activeSlot);
 
         // Camera frame
         const fitToModel = (object: THREE.Object3D) => {
@@ -560,7 +600,7 @@ export const FusionChamber: React.FC = () => {
     } catch (error) {
       console.error(`FusionChamber - Failed to load model for ${slotId}:`, error);
     }
-  }, []);
+  }, [activeSlot]);
 
   // Create marker
   const createMarkerGeometry = useCallback(() => {
@@ -772,7 +812,27 @@ export const FusionChamber: React.FC = () => {
     setDepthValue(0);
   }, []);
 
-  // Export markers to localStorage instead of file
+  // [SEQUENTIAL-RIG] clear markers only (keep loaded models)
+  const clearMarkersOnly = useCallback(() => {
+    transformControlsRef.current?.detach();
+    setSelectedMarker(null);
+
+    markerObjectsRef.current.forEach((mesh) => {
+      sceneRef.current?.remove(mesh);
+      mesh.geometry?.dispose?.();
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach((m: any) => m.dispose?.());
+      } else {
+        (mesh.material as any)?.dispose?.();
+      }
+    });
+    markerObjectsRef.current.clear();
+    setMarkers([]);
+    lastMarkerIdRef.current = null;
+    setDepthValue(0);
+  }, []);
+
+  // Export markers to localStorage instead of file (per active slot)
   const exportMarkers = useCallback(() => {
     const exportData = markers.map(marker => ({
       id: marker.id,
@@ -780,34 +840,37 @@ export const FusionChamber: React.FC = () => {
       pos: marker.pos,
     }));
 
-    const leftReady = specimens.left.status === 'ready';
-    const rightReady = specimens.right.status === 'ready';
-
-    let storageKey = 'fusion_markers_generic';
-    if (leftReady && !rightReady) storageKey = 'fusion_markers_left';
-    else if (rightReady && !leftReady) storageKey = 'fusion_markers_right';
-
+    const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
     const payload = {
       savedAt: new Date().toISOString(),
-      side: storageKey.endsWith('left') ? 'left' : storageKey.endsWith('right') ? 'right' : 'unknown',
+      side: activeSlot,
       count: exportData.length,
       markers: exportData,
     };
     try {
       localStorage.setItem(storageKey, JSON.stringify(payload));
       console.log(`[FusionChamber] Saved markers to localStorage: ${storageKey}`, payload);
+      // Prepare for next object step: clear markers and flip button to NEXT OBJECT
+      clearMarkersOnly();
+      setPostExportPendingSwitch(true);
     } catch (e) {
       console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
     }
+  }, [markers, activeSlot, clearMarkersOnly]);
 
-    // Clear 3D chamber and corresponding specimen slot
-    clearChamber();
-    if (leftReady && !rightReady) {
-      clearSpecimen('left');
-    } else if (rightReady && !leftReady) {
-      clearSpecimen('right');
+  // [SEQUENTIAL-RIG] switch to next object (toggle active slot if available)
+  const handleNextObject = useCallback(() => {
+    const nextSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
+    // Only switch if that model is actually loaded/ready
+    if (specimens[nextSlot].status === 'ready' && loadedModelsRef.current.has(nextSlot)) {
+      setActiveSlot(nextSlot);
+      setPostExportPendingSwitch(false);
+      // Markers are already cleared; ready for next rig
+    } else {
+      // If the other side isn't ready, just keep flag true (button stays NEXT OBJECT)
+      console.log('[FusionChamber] Next object not ready/loaded yet.');
     }
-  }, [markers, specimens, clearSpecimen, clearChamber]);
+  }, [activeSlot, specimens]);
 
   // ✅ 현재 프레임을 PNG dataURL로 캡처
   const capturePreview = useCallback((): string | undefined => {
@@ -1007,6 +1070,14 @@ export const FusionChamber: React.FC = () => {
     };
   }, [handleClick]);
 
+  // [SEQUENTIAL-RIG] when active slot changes, update visibility and reframe camera, clear selection
+  useEffect(() => {
+    applyActiveVisibility();
+    focusActiveModel();
+    transformControlsRef.current?.detach();
+    setSelectedMarker(null);
+  }, [activeSlot, applyActiveVisibility, focusActiveModel]);
+
   // Effect: Load models when specimens change
   useEffect(() => {
     console.log('FusionChamber - Specimens changed:', specimens);
@@ -1128,15 +1199,17 @@ export const FusionChamber: React.FC = () => {
             </button>
 
             <button
-              onClick={exportMarkers}
-              disabled={markers.length === 0}
+              onClick={postExportPendingSwitch ? handleNextObject : exportMarkers}
+              disabled={!postExportPendingSwitch && markers.length === 0}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-                markers.length === 0
-                  ? 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
-                  : 'border-cyan-400/60 bg-cyan-400/10 text-cyan-400 hover:bg-cyan-400/20'
+                postExportPendingSwitch
+                  ? 'border-indigo-400/60 bg-indigo-400/10 text-indigo-300 hover:bg-indigo-400/20'
+                  : (markers.length === 0
+                      ? 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
+                      : 'border-cyan-400/60 bg-cyan-400/10 text-cyan-400 hover:bg-cyan-400/20')
               }`}
             >
-              EXPORT JSON
+              {postExportPendingSwitch ? 'NEXT OBJECT' : 'EXPORT JSON'}
             </button>
           </div>
         </div>
@@ -1197,6 +1270,9 @@ export const FusionChamber: React.FC = () => {
         </div>
         <div className="text-emerald-400 font-mono text-xs">
           MARKERS: {markers.length}
+        </div>
+        <div className="text-emerald-400 font-mono text-xs">
+          ACTIVE: {activeSlot.toUpperCase()}
         </div>
         {jobId && (
           <div className="text-emerald-400 font-mono text-xs">

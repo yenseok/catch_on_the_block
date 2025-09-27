@@ -8,6 +8,33 @@ type StoreState = ReturnType<typeof useFusionStore.getState>;
 type StoreSpecimen = StoreState['specimens'][SlotId];
 type ExtendedSpecimen = StoreSpecimen & { imageUrl?: string };
 
+// [FUSION-INTEGRATION-1-START] (module scope helpers)
+// In-memory bucket to keep original image Files by slot (session only)
+const __imageFileBucket = new Map<SlotId, File>();
+
+// LocalStorage keys for persisting selected images as DataURL (for preview/restoration)
+const LS_KEY_LEFT = 'fusion_image_left';
+const LS_KEY_RIGHT = 'fusion_image_right';
+
+const getLsKeyBySlot = (slot: SlotId) => (slot === 'left' ? LS_KEY_LEFT : LS_KEY_RIGHT);
+
+const readFileAsDataURL = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+// Convert DataURL back to File (reconstruct when reloading from localStorage)
+const dataURLToFile = async (dataUrl: string, filename: string): Promise<File> => {
+  // Use fetch to get a Blob from the data URL (works for data: and http(s):)
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], filename, { type: blob.type || 'image/jpeg' });
+};
+// [FUSION-INTEGRATION-1-END]
+
 interface FusionInventoryPanelProps {
   slotId: SlotId;
 }
@@ -19,6 +46,25 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // [FUSION-INTEGRATION-1-START] (component state)
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [isSubmittingPair, setIsSubmittingPair] = useState(false);
+  const [isSavingLocal, setIsSavingLocal] = useState(false);
+
+  const otherSlotId: SlotId = slotId === 'left' ? 'right' : 'left';
+
+  // Enable "3D 생성하기" as long as THIS panel has an image (selected earlier or restored)
+  const hasThisImage =
+    __imageFileBucket.has(slotId) || !!localStorage.getItem(getLsKeyBySlot(slotId));
+
+  const canCreate3D = hasThisImage && !isSubmittingPair && !isUploading && !isSavingLocal;
+  // Derived flags for UX (labeling)
+  const bothPanelsReady =
+    specimens.left.status === 'ready' && specimens.right.status === 'ready';
+  const bothImagesSavedLocally =
+    !!localStorage.getItem(LS_KEY_LEFT) && !!localStorage.getItem(LS_KEY_RIGHT);
+  // [FUSION-INTEGRATION-1-END]
 
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
@@ -54,53 +100,37 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
     setUploadError(null);
 
     try {
-      // Get both files from store for API upload
-      const store = useFusionStore.getState();
-      const otherSlotId = slotId === 'left' ? 'right' : 'left';
-      const otherSpecimen = store.specimens[otherSlotId];
+      const mime = (file.type || '').toLowerCase();
+      const isImage = mime.startsWith('image/') ||
+        file.name.toLowerCase().endsWith('.jpg') ||
+        file.name.toLowerCase().endsWith('.jpeg') ||
+        file.name.toLowerCase().endsWith('.png');
 
-      // First, update local state for immediate UI feedback
-      uploadMock(slotId, file);
+      if (isImage) {
+        // 1) Keep original File in memory (session)
+        __imageFileBucket.set(slotId, file);
 
-      // If we have both files, send to API
-      if (otherSpecimen.status === 'ready') {
-        const formData = new FormData();
-
-        // Convert current file to the required format
-        const currentFile = new File([file], file.name, { type: file.type });
-
-        // We need to recreate the other file from the specimen data
-        // For now, we'll store the original file data in the specimen
-        // This is a limitation - we need to modify the store to keep original File objects
-
-        if (slotId === 'left') {
-          formData.append('image1', currentFile);
-          // For now, skip the second image until we have both files properly
-        } else {
-          formData.append('image2', currentFile);
-          // For now, skip the first image until we have both files properly
+        // 2) Persist to localStorage as DataURL (for preview/restore)
+        try {
+          const dataUrl = await readFileAsDataURL(file);
+          localStorage.setItem(getLsKeyBySlot(slotId), dataUrl);
+          setImagePreviewUrl(dataUrl);
+        } catch (e) {
+          console.warn('Failed to persist image to localStorage:', e);
         }
 
-        const response = await fetch('/api/inventory/fusion/upload', {
-          method: 'POST',
-          body: formData
-        });
-
-        if (!response.ok) {
-          throw new Error(`Upload failed: ${response.status} ${response.statusText}`);
-        }
-
-        const result = await response.json();
-        const { jobId, statusUrl } = result;
-
-        // Store jobId in the fusion store for later use
-        setJobId(jobId);
-        console.log('Upload successful, jobId:', jobId);
-
+        // 3) Mark UI status as READY using existing store action
+        //    We still call uploadMock for status/filename purposes only.
+        //    GLBViewer branch is bypassed by preferring imagePreviewUrl in render.
+        uploadMock(slotId, file);
       } else {
-        console.log('Waiting for second file before API upload');
+        // Treat as GLB (legacy path)
+        uploadMock(slotId, file);
+        setImagePreviewUrl(null);
+        // also clear any persisted image for this slot (to avoid confusion)
+        localStorage.removeItem(getLsKeyBySlot(slotId));
+        __imageFileBucket.delete(slotId);
       }
-
     } catch (error) {
       console.error('Upload error:', error);
       setUploadError(error instanceof Error ? error.message : 'Upload failed');
@@ -111,6 +141,94 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
     // Reset input value
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+  };
+
+  // Trigger local save for this slot; if both exist locally AND both panels are READY, send pair to server
+  const handleCreate3D = async () => {
+    setUploadError(null);
+    setIsSavingLocal(true);      // show & keep SAVING... upon click
+    setIsSubmittingPair(false);  // not submitting yet
+
+    try {
+      // 1) Ensure current slot's image is persisted to localStorage
+      if (!localStorage.getItem(getLsKeyBySlot(slotId))) {
+        const file = __imageFileBucket.get(slotId);
+        if (!file) {
+          throw new Error('현재 패널에 선택된 이미지가 없습니다.');
+        }
+        const dataUrl = await readFileAsDataURL(file);
+        localStorage.setItem(getLsKeyBySlot(slotId), dataUrl);
+        setImagePreviewUrl(dataUrl);
+      }
+
+      // 2) Check readiness of both panels
+      const bothPanelsReadyNow =
+        specimens.left.status === 'ready' && specimens.right.status === 'ready';
+
+      // 3) If both images exist AND both panels are READY, submit to server
+      const leftDataUrl = localStorage.getItem(LS_KEY_LEFT);
+      const rightDataUrl = localStorage.getItem(LS_KEY_RIGHT);
+
+      if (bothPanelsReadyNow && leftDataUrl && rightDataUrl) {
+        // Switch label to SUBMITTING...
+        setIsSubmittingPair(true);
+        setIsSavingLocal(false);
+
+        const leftName = __imageFileBucket.get('left' as SlotId)?.name || 'left.jpg';
+        const rightName = __imageFileBucket.get('right' as SlotId)?.name || 'right.jpg';
+
+        // Prefer original Files from memory; else reconstruct from DataURL
+        const leftFile =
+          __imageFileBucket.get('left' as SlotId) ||
+          (await dataURLToFile(leftDataUrl, leftName));
+        const rightFile =
+          __imageFileBucket.get('right' as SlotId) ||
+          (await dataURLToFile(rightDataUrl, rightName));
+
+        // Validate
+        if (!(leftFile && rightFile && leftFile.size > 0 && rightFile.size > 0)) {
+          console.warn('[FusionInventoryPanel] Skipping submit: invalid files.');
+          setIsSubmittingPair(false);
+          setIsSavingLocal(true); // fallback to SAVING... until fixed
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append('image1', new File([leftFile], leftFile.name, { type: leftFile.type || 'image/jpeg' }));
+        formData.append('image2', new File([rightFile], rightFile.name, { type: rightFile.type || 'image/jpeg' }));
+
+        const res = await fetch('/api/inventory/fusion/upload', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          throw new Error(`Upload failed: ${res.status} ${res.statusText}`);
+        }
+
+        const json = await res.json();
+        const { jobId, statusUrl } = json || {};
+        if (jobId) {
+          setJobId(jobId);
+          console.log('[FusionInventoryPanel] 3D job submitted:', { jobId, statusUrl });
+        } else {
+          throw new Error('Invalid response: jobId missing');
+        }
+
+        // Done
+        setIsSubmittingPair(false);
+        setIsSavingLocal(false);
+      } else {
+        // Only saved locally; keep SAVING... until other side is ready
+        console.log('[FusionInventoryPanel] Saved locally. Waiting for the other image or other panel to be READY.');
+      }
+    } catch (e: any) {
+      console.error('Create 3D error:', e);
+      setUploadError(e?.message || 'Create 3D failed');
+      // Reset so the user can retry
+      setIsSubmittingPair(false);
+      setIsSavingLocal(false);
     }
   };
   // [FUSION-INTEGRATION-1-END]
@@ -166,12 +284,34 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
 
           {specimen.status === 'ready' && (
             <button
-              onClick={() => clearSpecimen(slotId)}
+              onClick={() => {
+                // clear store
+                clearSpecimen(slotId);
+                // clear local preview + persisted data
+                setImagePreviewUrl(null);
+                setIsSavingLocal(false);
+                localStorage.removeItem(getLsKeyBySlot(slotId));
+                __imageFileBucket.delete(slotId);
+              }}
               className="px-3 py-1 text-xs font-mono rounded border border-red-400/60 bg-red-400/10 text-red-400 hover:bg-red-400/20 transition-colors"
             >
               CLEAR
             </button>
           )}
+
+          {/* Create 3D button: enabled when both left/right images are selected */}
+          <button
+            onClick={handleCreate3D}
+            disabled={!canCreate3D}
+            className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
+              canCreate3D
+                ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
+                : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
+            }`}
+            title="이 패널 이미지를 로컬에 저장합니다. 두 이미지가 모두 저장되면 서버로 전송됩니다."
+          >
+            {isSubmittingPair ? 'SUBMITTING...' : (isSavingLocal ? 'SAVING...' : '3D 생성하기')}
+          </button>
         </div>
 
         <input
@@ -211,7 +351,14 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           // GLB 뷰어
           <div className="flex-1 relative">
             <div className="absolute inset-0 bg-slate-900/60 rounded-lg overflow-hidden">
-              {specimen.glbUrl ? (
+              {imagePreviewUrl ? (
+                <img
+                  src={imagePreviewUrl}
+                  alt={specimen.fileName || 'uploaded image'}
+                  className="w-full h-full object-contain"
+                  draggable={false}
+                />
+              ) : specimen.glbUrl ? (
                 <GLBViewer
                   glbUrl={specimen.glbUrl}
                   width="100%"
@@ -254,7 +401,18 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                   : 'bg-gray-500'
               }`}></div>
               <div className="text-emerald-300/70 text-xs font-mono">
-                {isUploading ? 'UPLOADING' : specimen.status === 'ready' ? 'READY' : 'EMPTY'}
+                {isUploading
+                  ? 'UPLOADING'
+                  : isSubmittingPair
+                  ? 'SUBMITTING'
+                  : isSavingLocal
+                  ? 'SAVING (LOCAL)'
+                  : specimen.status === 'ready'
+                  ? ((specimens.left.status === 'ready' && specimens.right.status === 'ready' &&
+                      !!localStorage.getItem(LS_KEY_LEFT) && !!localStorage.getItem(LS_KEY_RIGHT))
+                      ? 'READY (BOTH SAVED LOCALLY • PANELS READY)'
+                      : 'READY')
+                  : 'EMPTY'}
               </div>
             </div>
           </div>
@@ -267,4 +425,4 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
       </div>
     </div>
   );
-};  
+}; 

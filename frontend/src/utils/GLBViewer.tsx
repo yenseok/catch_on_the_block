@@ -69,20 +69,25 @@ const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
 
   const { scene } = useGLTF(glbUrl);
   const meshRef = useRef<THREE.Group>(null);
-  const [normalizedScene, setNormalizedScene] = useState<THREE.Object3D | null>(null);
+  const [normalizedScene, setNormalizedScene] = useState<THREE.Object3D | null>(
+    null
+  );
 
   // console.log("GLBModel - scene loaded:", scene);
 
   // Apply normalization when scene loads
   useEffect(() => {
     if (scene && !normalizedScene) {
-      console.log("GLBModel - Applying normalization...");
+      // console.log("GLBModel - Applying normalization...");
       try {
         // Clone the scene to avoid modifying the original
         const clonedScene = scene.clone();
-        normalizeGLB(clonedScene, { targetFootprint: 1.08, preferHeight: false });
+        normalizeGLB(clonedScene, {
+          targetFootprint: 1.08,
+          preferHeight: false,
+        });
         setNormalizedScene(clonedScene);
-        console.log("GLBModel - Normalization complete");
+        // console.log("GLBModel - Normalization complete");
       } catch (error) {
         console.error("GLBModel - Normalization failed:", error);
         // Fallback to original scene if normalization fails
@@ -131,8 +136,17 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   const [canvasError, setCanvasError] = useState(false);
 
   const normalizedGlbUrl = useMemo(() => {
+    // glbUrl이 없는 경우 빈 문자열 반환
+    if (!glbUrl) {
+      return '';
+    }
+
     // blob: URL이거나 이미 절대 경로로 시작하는 경우 그대로 사용
-    if (glbUrl.startsWith("blob:") || glbUrl.startsWith("/") || glbUrl.startsWith("http")) {
+    if (
+      glbUrl.startsWith("blob:") ||
+      glbUrl.startsWith("/") ||
+      glbUrl.startsWith("http")
+    ) {
       return glbUrl;
     }
     // 상대 경로인 경우 /assets/ 추가
@@ -166,17 +180,19 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
   return (
     <div style={{ width, height, position: "relative", zIndex: 1 }}>
       {canvasError ? (
-        <div style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#1e293b",
-          color: "#64748b",
-          fontSize: "12px",
-          fontFamily: "monospace"
-        }}>
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#1e293b",
+            color: "#64748b",
+            fontSize: "12px",
+            fontFamily: "monospace",
+          }}
+        >
           WebGL Error - Model unavailable
         </div>
       ) : mounted ? (
@@ -191,8 +207,8 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
             antialias: true,
             alpha: true,
             preserveDrawingBuffer: false,
-            powerPreference: 'default',
-            failIfMajorPerformanceCaveat: false
+            powerPreference: "default",
+            failIfMajorPerformanceCaveat: false,
           }}
           dpr={Math.min(window.devicePixelRatio, 2)}
         >

@@ -1,0 +1,23 @@
+You are an advanced 3D texture synthesis system.
+
+Task:
+Generate a single ultra high-quality, photorealistic texture map image for the given 3D mesh. 
+You will combine and harmonize the color palette, material details, and surface patterns from the two provided reference images.
+
+Requirements:
+- Style: Photorealistic, physically plausible for 3D rendering
+- Lighting: Even, neutral lighting to avoid baked shadows
+- Resolution: minimum 1024x1024 pixels
+- Color: Blend and harmonize colors from the two references
+- Details: Preserve and merge key visual features and fine surface details
+- Suitability: The texture should wrap naturally on the 3D mesh shape (no visible seams, consistent orientation)
+- Output: RGB image, square ratio preferred
+- Enhancement: Subtle post-processing for clarity and realism
+
+Input:
+- 3D mesh geometry (shape context)
+- Reference Image A: [describe main color/texture cues]
+- Reference Image B: [describe main color/texture cues]
+
+Output:
+A single 1024x1024+ RGB photorealistic texture image optimized for the mesh, combining the visual essence of both references.

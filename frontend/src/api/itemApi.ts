@@ -48,11 +48,9 @@ export const itemApi = {
   },
 
   // 상품 삭제
-  deleteItem: async (id: number, sellerId: number) => {
+  deleteItem: async (id: number) => {
     try {
-      const response = await apiClient.delete(
-        `/api/market/item/${id}?sellerId=${sellerId}`
-      );
+      const response = await apiClient.patch(`/api/market/item/${id}/delete`);
 
       return response.data;
     } catch (error) {

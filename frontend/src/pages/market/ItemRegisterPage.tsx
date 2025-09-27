@@ -4,23 +4,22 @@ import { useNavigate } from "react-router-dom";
 import Header from "../../components/common/Header";
 import { itemApi } from "../../api/itemApi";
 
-interface ItemRegisterForm {
-  name: string;
-  explanation: string;
-  sellerId: number;
-  price: number;
-  modelFileUrl: string;
-}
+// interface ItemRegisterForm {
+//   name: string;
+//   explanation: string;
+//   sellerId: number;
+//   price: number;
+//   modelFileUrl: string;
+// }
 
 export default function ItemRegisterPage() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<ItemRegisterForm>({
+  const [formData, setFormData] = useState({
     name: "",
     explanation: "",
-    sellerId: 1,
     price: 0,
-    modelFileUrl: "",
   });
+  const [glbFile, setGlbFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,8 +29,20 @@ export default function ItemRegisterPage() {
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: name === "price" || name === "sellerId" ? Number(value) : value,
+      [name]: name === "price" ? Number(value) : value,
     }));
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.name.toLowerCase().endsWith('.glb')) {
+        setError("GLB 파일만 업로드 가능합니다.");
+        return;
+      }
+      setGlbFile(file);
+      setError(null);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -40,10 +51,10 @@ export default function ItemRegisterPage() {
     if (
       !formData.name ||
       !formData.explanation ||
-      !formData.modelFileUrl ||
+      !glbFile ||
       formData.price <= 0
     ) {
-      setError("Please fill in all required fields correctly.");
+      setError("모든 필수 항목을 올바르게 입력해주세요.");
       return;
     }
 
@@ -51,16 +62,23 @@ export default function ItemRegisterPage() {
       setIsLoading(true);
       setError(null);
 
-      const response = await itemApi.registerItem(formData);
+      // FormData 생성
+      const submitData = new FormData();
+      submitData.append('name', formData.name);
+      submitData.append('explanation', formData.explanation);
+      submitData.append('price', formData.price.toString());
+      submitData.append('file', glbFile);
 
-      if (response) {
+      const response = await itemApi.registerItem(submitData);
+
+      if (response && response.success) {
         navigate("/");
       } else {
-        throw new Error("Registration failed");
+        throw new Error("상품 등록에 실패했습니다.");
       }
     } catch (error) {
       console.error("Item registration failed:", error);
-      setError("Failed to register item. Please try again.");
+      setError("상품 등록에 실패했습니다. 다시 시도해주세요.");
     } finally {
       setIsLoading(false);
     }
@@ -154,17 +172,28 @@ export default function ItemRegisterPage() {
 
               <div>
                 <label className="block text-emerald-400 font-mono text-sm mb-2">
-                  MODEL FILE URL *
+                  GLB FILE *
                 </label>
-                <input
-                  type="url"
-                  name="modelFileUrl"
-                  value={formData.modelFileUrl}
-                  onChange={handleInputChange}
-                  className="w-full bg-slate-900/60 border border-emerald-400/40 rounded-lg px-4 py-3 text-emerald-400 font-mono text-sm focus:border-emerald-400 focus:outline-none transition-colors"
-                  placeholder="https://example.com/model.glb"
-                  required
-                />
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept=".glb"
+                    onChange={handleFileChange}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    required
+                  />
+                  <div className="w-full bg-slate-900/60 border border-emerald-400/40 rounded-lg px-4 py-3 text-emerald-400 font-mono text-sm focus:border-emerald-400 transition-colors cursor-pointer hover:border-emerald-400/60">
+                    {glbFile ? (
+                      <span className="text-emerald-400">
+                        📁 {glbFile.name}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-400/60">
+                        📁 GLB 파일을 선택하세요...
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {error && (

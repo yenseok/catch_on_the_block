@@ -4,8 +4,8 @@ import { useNavigate } from "react-router-dom";
 import Header from "../components/common/Header";
 import { GLBViewer } from "../utils/GLBViewer";
 import FusionBanner from "../components/home/FusionBanner";
-// import { itemApi } from "../api/itemApi";
-import { fetchAssets } from "../utils/mockAssets";
+import { itemApi } from "../api/itemApi";
+// import { fetchAssets } from "../utils/mockAssets";
 import { purchaseApi } from "../api/purchaseApi";
 
 // API 응답 인터페이스
@@ -55,7 +55,7 @@ export default function Home() {
     price: item.price,
     sellerName: item.sellerName,
     salesCount: item.salesCount,
-    modelFileUrl: item.modelFileUrl,
+    modelFileUrl: item.modelFileUrl ? `${import.meta.env.VITE_FILE_BASE_URL}${item.modelFileUrl}` : "",
     registeredAt: item.registeredAt,
   });
 
@@ -63,31 +63,31 @@ export default function Home() {
     sortBy: "latest" | "sales" = "latest"
   ): Promise<Asset[]> => {
     try {
-      // 목업 데이터 사용
-      const category = selectedCategory === "HOT" ? "HOT" : "NEW";
-      const mockAssets = await fetchAssets(category, minPrice, maxPrice);
+      // // 목업 데이터 사용
+      // const category = selectedCategory === "HOT" ? "HOT" : "NEW";
+      // const mockAssets = await fetchAssets(category, minPrice, maxPrice);
 
-      // 목업 데이터를 Asset 인터페이스로 변환
-      return mockAssets.map(
-        (mockAsset): Asset => ({
-          id: mockAsset.id,
-          name: mockAsset.name,
-          price: mockAsset.price.toString(),
-          sellerName: mockAsset.creator,
-          salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
-          modelFileUrl: mockAsset.glbPath,
-          registeredAt: mockAsset.createdAt.toISOString(),
-        })
-      );
+      // // 목업 데이터를 Asset 인터페이스로 변환
+      // return mockAssets.map(
+      //   (mockAsset): Asset => ({
+      //     id: mockAsset.id,
+      //     name: mockAsset.name,
+      //     price: mockAsset.price.toString(),
+      //     sellerName: mockAsset.creator,
+      //     salesCount: Math.floor(Math.random() * 100), // 랜덤 판매량
+      //     modelFileUrl: mockAsset.glbPath,
+      //     registeredAt: mockAsset.createdAt.toISOString(),
+      //   })
+      // );
 
       // 실제 API 호출 (주석 처리)
-      // const response = await itemApi.getAllItem(sortBy);
-      // if (response.result && Array.isArray(response.result)) {
-      //   return response.result.map(transformApiToAsset);
-      // } else {
-      //   console.warn("Invalid API response:", response);
-      //   return [];
-      // }
+      const response = await itemApi.getAllItem(sortBy);
+      if (response.result && Array.isArray(response.result)) {
+        return response.result.map(transformApiToAsset);
+      } else {
+        console.warn("Invalid API response:", response);
+        return [];
+      }
     } catch (error) {
       console.error("fetchItemFromApi 함수에서 에러 발생", error);
       return [];
@@ -96,7 +96,7 @@ export default function Home() {
 
   useEffect(() => {
     loadAssets();
-  }, [selectedCategory, minPrice, maxPrice]);
+  }, [selectedCategory]);
 
   const loadAssets = async () => {
     try {
@@ -309,7 +309,7 @@ export default function Home() {
                     {/* GLB 뷰어 영역 */}
                     <div className="h-48 bg-slate-900/60 relative overflow-hidden">
                       <GLBViewer
-                        glbUrl={asset.modelFileUrl}
+                        glbUrl={asset.modelFileUrl || ""}
                         width="100%"
                         height="100%"
                         autoRotate={hoveredAsset === asset.id}

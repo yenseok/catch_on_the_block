@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { GLBViewer } from "../../utils/GLBViewer";
 // import { fusionApi } from "../../api/fusionApi";
-import { fetchAssets } from "../../utils/mockAssets";
+// import { fetchAssets } from "../../utils/mockAssets";
 
 // 조합한 아이템 인터페이스
 interface FusionItem {
@@ -28,21 +28,21 @@ export default function FusionInventoryContent() {
       setIsLoading(true);
       setError(null);
 
-      // 목업 데이터 사용 (ANIMALS 카테고리에서 3개 아이템을 조합한 것으로 가정)
-      const mockAssets = await fetchAssets("ANIMALS");
-      const fusionMockData = mockAssets.slice(0, 3).map((asset, index): FusionItem => ({
-        id: asset.id + 100, // 조합 아이템은 ID에 100을 더해서 구분
-        name: `Fusion ${asset.name}`, // 이름 앞에 "Fusion" 추가
-        modelFileUrl: asset.glbPath,
-        createdAt: new Date(Date.now() - Math.random() * 3 * 24 * 60 * 60 * 1000).toISOString(), // 최근 3일 내 조합
-        baseAnimal1: index % 2 === 0 ? "Cat" : "Dragon",
-        baseAnimal2: index % 2 === 0 ? "Bird" : "Horse",
-      }));
+      // // 목업 데이터 사용 (ANIMALS 카테고리에서 3개 아이템을 조합한 것으로 가정)
+      // const mockAssets = await fetchAssets("ANIMALS");
+      // const fusionMockData = mockAssets.slice(0, 3).map((asset, index): FusionItem => ({
+      //   id: asset.id + 100, // 조합 아이템은 ID에 100을 더해서 구분
+      //   name: `Fusion ${asset.name}`, // 이름 앞에 "Fusion" 추가
+      //   modelFileUrl: asset.glbPath,
+      //   createdAt: new Date(Date.now() - Math.random() * 3 * 24 * 60 * 60 * 1000).toISOString(), // 최근 3일 내 조합
+      //   baseAnimal1: index % 2 === 0 ? "Cat" : "Dragon",
+      //   baseAnimal2: index % 2 === 0 ? "Bird" : "Horse",
+      // }));
 
-      setFusionItems(fusionMockData);
+      // setFusionItems(fusionMockData);
 
       // 실제 API 호출 (주석 처리)
-      // const response = await fusionApi.getFusionItems();
+      // const response = await somethingApi.getFusionItems();
       // if (response.success && Array.isArray(response.result)) {
       //   setFusionItems(response.result);
       // }

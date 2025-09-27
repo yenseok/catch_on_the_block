@@ -104,7 +104,7 @@ export function chooseOptimalOrientation(root: THREE.Object3D): THREE.Quaternion
   let bestScore = -Infinity;
   let bestIndex = 0;
 
-  console.log("🔄 Testing orientation candidates...");
+  // console.log("🔄 Testing orientation candidates...");
 
   // Evaluate directly on the real root: set quat → update matrix → score → restore
   for (let i = 0; i < candidates.length; i++) {
@@ -131,7 +131,7 @@ export function chooseOptimalOrientation(root: THREE.Object3D): THREE.Quaternion
   root.quaternion.copy(originalQuaternion);
   root.updateWorldMatrix(true, true);
 
-  console.log(`✅ Best orientation: Candidate ${bestIndex} with score ${bestScore.toFixed(2)}`);
+  // console.log(`✅ Best orientation: Candidate ${bestIndex} with score ${bestScore.toFixed(2)}`);
   return bestQuaternion;
 }
 
@@ -144,7 +144,7 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
   box.getSize(size);
 
   if (size.x < 1e-6 || size.y < 1e-6 || size.z < 1e-6) {
-    console.log(`❌ Candidate ${candidateIndex}: Invalid size`);
+    // console.log(`❌ Candidate ${candidateIndex}: Invalid size`);
     return -1000;
   }
 
@@ -195,13 +195,13 @@ function evaluateOrientationScore(root: THREE.Object3D, candidateIndex: number):
     forwardFacing * 2 +
     antiUpsideDown;
 
-  console.log(
-    `🔍 Candidate ${candidateIndex}: height=${height.toFixed(2)}, ground=${groundContact.toFixed(
-      2
-    )}, upright=${uprightness.toFixed(2)}, stable=${stability.toFixed(2)}, foot=${footLikeness.toFixed(
-      2
-    )}, forward=${forwardFacing.toFixed(2)}, score=${finalScore.toFixed(2)}`
-  );
+  // console.log(
+  //   `🔍 Candidate ${candidateIndex}: height=${height.toFixed(2)}, ground=${groundContact.toFixed(
+  //     2
+  //   )}, upright=${uprightness.toFixed(2)}, stable=${stability.toFixed(2)}, foot=${footLikeness.toFixed(
+  //     2
+  //   )}, forward=${forwardFacing.toFixed(2)}, score=${finalScore.toFixed(2)}`
+  // );
 
   return finalScore;
 }
@@ -218,13 +218,13 @@ export function normalizeGLB(
 ): NormalizeResult {
   const { targetFootprint = 1.08, preferHeight = false } = options;
 
-  console.log("🔄 Starting GLB normalization...");
+  // console.log("🔄 Starting GLB normalization...");
 
   // ==================== 1단계: 올바른 방향으로 회전 ====================
   const optimalQuaternion = chooseOptimalOrientation(sceneRoot);
   sceneRoot.quaternion.copy(optimalQuaternion);
   sceneRoot.updateWorldMatrix(true, true);
-  console.log("✅ Optimal orientation applied");
+  // console.log("✅ Optimal orientation applied");
 
   // === Force consistent facing (-Z) with yaw-only and ensure Y-up ===
   {
@@ -264,7 +264,7 @@ export function normalizeGLB(
 
     sceneRoot.scale.setScalar(clampedScale);
     sceneRoot.updateWorldMatrix(true, true);
-    console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)}), scalingBasis: ${scalingBasis.toFixed(3)}`);
+    // console.log(`✅ Scale applied: ${clampedScale.toFixed(3)} (original: ${scale.toFixed(3)}), scalingBasis: ${scalingBasis.toFixed(3)}`);
   }
 
   // ==================== 3단계: 위치 정규화 (중심 + 실제 발바닥 바닥 고정) ====================
@@ -279,16 +279,16 @@ export function normalizeGLB(
   sceneRoot.position.set(-center.x, -lowestY, -center.z);
   // X/Z are now exactly 0 in world; Y grounded to lowest vertex at 0
   sceneRoot.updateWorldMatrix(true, true);
-  console.log(`✅ Position normalized: centered (X,Z) and grounded`);
-  console.log(`   📊 Bounding box min Y: ${boundingBoxMinY.toFixed(3)}`);
-  console.log(`   📊 Actual lowest vertex Y: ${lowestY.toFixed(3)}`);
-  console.log(`   📊 Difference: ${(boundingBoxMinY - lowestY).toFixed(3)}`);
+  // console.log(`✅ Position normalized: centered (X,Z) and grounded`);
+  // console.log(`   📊 Bounding box min Y: ${boundingBoxMinY.toFixed(3)}`);
+  // console.log(`   📊 Actual lowest vertex Y: ${lowestY.toFixed(3)}`);
+  // console.log(`   📊 Difference: ${(boundingBoxMinY - lowestY).toFixed(3)}`);
 
   // 검증: 정규화 후 실제로 가장 낮은 점이 Y=0인지 확인
   const verifyLowestY = findLowestVertexY(sceneRoot);
-  console.log(
-    `   ✅ After positioning, lowest vertex Y: ${verifyLowestY.toFixed(6)} (should be ~0.000)`
-  );
+  // console.log(
+  //   `   ✅ After positioning, lowest vertex Y: ${verifyLowestY.toFixed(6)} (should be ~0.000)`
+  // );
 
   // ==================== 최종 측정 ====================
   const resultBox = computeMeshWorldBox(sceneRoot);
@@ -301,13 +301,13 @@ export function normalizeGLB(
     console.warn("⚠️ Model too small, using default size");
   }
 
-  console.log("🎯 Normalization complete:", {
-    size: `${resultSize.x.toFixed(2)} × ${resultSize.y.toFixed(2)} × ${resultSize.z.toFixed(2)}`,
-    footprint: Math.max(resultSize.x, resultSize.z).toFixed(2),
-    position: `(${sceneRoot.position.x.toFixed(2)}, ${sceneRoot.position.y.toFixed(
-      2
-    )}, ${sceneRoot.position.z.toFixed(2)})`,
-  });
+  // console.log("🎯 Normalization complete:", {
+  //   size: `${resultSize.x.toFixed(2)} × ${resultSize.y.toFixed(2)} × ${resultSize.z.toFixed(2)}`,
+  //   footprint: Math.max(resultSize.x, resultSize.z).toFixed(2),
+  //   position: `(${sceneRoot.position.x.toFixed(2)}, ${sceneRoot.position.y.toFixed(
+  //     2
+  //   )}, ${sceneRoot.position.z.toFixed(2)})`,
+  // });
 
   return {
     finalBox: resultBox,

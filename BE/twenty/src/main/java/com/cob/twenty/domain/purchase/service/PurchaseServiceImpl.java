@@ -10,7 +10,6 @@ import com.cob.twenty.domain.item.repository.ItemRepository;
 import com.cob.twenty.domain.purchase.repository.PurchaseRepository;
 import com.cob.twenty.domain.user.entity.User;
 import com.cob.twenty.domain.user.repository.UserRepository;
-import com.cob.twenty.domain.blockchain.service.EscrowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,28 +27,51 @@ public class PurchaseServiceImpl implements PurchaseService {
   private final PurchaseRepository purchaseRepository;
   private final ItemRepository itemRepository;
   private final UserRepository userRepository;
-  private final EscrowService escrowService;
+  private final MarketInventoryRepository marketInventoryRepository;
 
   @Override
   @Transactional
   public PurchaseCreateResponse createPurchase(Long itemId, Long buyerId) {
-    // 1. 기본 검증
+    // 1. 아이템 및 구매자가 존재하는지 기본 검증
     validatePurchaseRequest(itemId, buyerId);
 
-    // 2. 블록체인 기반 에스크로 거래 생성
-    // 이 과정에서 구매자 잔액 확인/차감, Purchase 엔티티 생성, 아이템 상태 변경이 모두 처리됨
-    Long purchaseId = escrowService.createPurchaseTransaction(itemId, buyerId);
-
-    // 3. 생성된 Purchase 조회
-    Purchase purchase = purchaseRepository.findById(purchaseId)
-        .orElseThrow(() -> new IllegalArgumentException("구매 생성에 실패했습니다"));
-
-    // 4. 아이템 정보 조회
-    Item item = itemRepository.findById(buyerId)
+    // 2. 아이템 정보 조회
+    Item item = itemRepository.findById(itemId)
         .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 아이템입니다"));
 
-    log.info("Purchase created successfully with blockchain integration: purchaseId={}, itemId={}, buyerId={}",
-        purchaseId, itemId, buyerId);
+    if (!item.getAvailable()) {
+      throw new IllegalArgumentException("구매할 수 없는 상품입니다");
+    }
+
+    if (item.getSellerId().equals(buyerId)) {
+      throw new IllegalArgumentException("자신의 상품은 구매할 수 없습니다");
+    }
+
+    // 3. Purchase 엔티티 생성 및 저장
+    Purchase purchase = Purchase.builder()
+        .itemId(itemId)
+        .buyerId(buyerId)
+        .sellerId(item.getSellerId())
+        .price(item.getPrice())
+        .build();
+
+    purchase = purchaseRepository.save(purchase);
+
+    // 4. 아이템 판매 횟수 증가
+    item.incrementSalesCount();
+    itemRepository.save(item);
+
+    // 5. 마켓 인벤토리에 구매 아이템 추가
+    MarketInventory marketInventory = MarketInventory.builder()
+        .userId(buyerId)
+        .itemId(itemId)
+        .purchaseId(purchase.getId())
+        .purchasedAt(LocalDateTime.now())
+        .build();
+    marketInventoryRepository.save(marketInventory);
+
+    log.info("Purchase created successfully: purchaseId={}, itemId={}, buyerId={}",
+        purchase.getId(), itemId, buyerId);
 
     return PurchaseCreateResponse.toDto(purchase, item.getName(), item.getPrice());
   }

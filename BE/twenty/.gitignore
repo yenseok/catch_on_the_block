@@ -1,0 +1,28 @@
+# Build files
+build/
+.gradle/
+
+# IDE files
+.idea/
+*.iml
+*.iws
+
+# Storage and upload directories
+storage/
+uploads/
+
+# Environment files
+.env
+.env.local
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp

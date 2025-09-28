@@ -5,7 +5,7 @@ export const marketInventoryApi = {
   // 구매한 아이템 인벤토리 조회
   getMarketInventory: async () => {
     try {
-      const response = await apiClient.get("/api/market/inventory");
+      const response = await apiClient.get("/market/inventory");
 
       return response.data;
     } catch (error) {
@@ -17,7 +17,7 @@ export const marketInventoryApi = {
   // 구매한 아이템 다운로드
   downloadItem: async (itemId: number) => {
     try {
-      const response = await apiClient.get(`/api/market/inventory/download/${itemId}`, {
+      const response = await apiClient.get(`/market/inventory/download/${itemId}`, {
         responseType: 'blob',
       });
 

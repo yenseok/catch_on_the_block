@@ -15,7 +15,7 @@ export const fusionApi = {
         userId,
       };
 
-      const res = await apiClient.post("/api/v1/inventory/fusion", reqData);
+      const res = await apiClient.post("/v1/inventory/fusion", reqData);
 
       return res.data;
     } catch (error) {
@@ -26,7 +26,7 @@ export const fusionApi = {
   uploadFusionImages: async (formData: FormData) => {
     try {
       const res = await apiClient.post(
-        "/api/inventory/fusion/upload",
+        "/inventory/fusion/upload",
         formData,
         {
           headers: {
@@ -42,7 +42,7 @@ export const fusionApi = {
   // 조합 상태 조회
   getFusionStatus: async (jobId: string) => {
     try {
-      const res = await apiClient.get(`/api/inventory/fusion/status/${jobId}`);
+      const res = await apiClient.get(`/inventory/fusion/status/${jobId}`);
       return res.data;
     } catch (error) {
       console.error("❌ Fusion 상태 조회 API Request Error:", error);
@@ -52,7 +52,7 @@ export const fusionApi = {
   sendKeypoints: async (jobId: string, payload: any) => {
     try {
       const res = await apiClient.post(
-        `/api/inventory/fusion/keypoints/${jobId}`,
+        `/inventory/fusion/keypoints/${jobId}`,
         payload
       );
       return res.data;

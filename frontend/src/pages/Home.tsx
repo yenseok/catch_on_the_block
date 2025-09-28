@@ -138,6 +138,7 @@ export default function Home() {
 
       if (data.success) {
         alert("구매가 완료되었습니다.");
+        navigate("/myPage");
       }
     } catch (error) {
       console.error("구매 실패:", error);

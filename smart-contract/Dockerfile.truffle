@@ -9,14 +9,16 @@ WORKDIR /app
 # Install Truffle globally
 RUN npm install -g truffle@5.11.5
 
+# ✅✅✅ 경로를 현재 폴더 기준으로 수정 ✅✅✅
 # Copy package files
-COPY S13P21A208/smart-contract/package*.json ./
+COPY package*.json ./
 
 # Install dependencies
 RUN npm install
 
+# ✅✅✅ 경로를 현재 폴더 기준으로 수정 ✅✅✅
 # Copy source code
-COPY S13P21A208/smart-contract/ .
+COPY . .
 
 # Expose port for development server
 EXPOSE 3000

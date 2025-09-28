@@ -1079,7 +1079,7 @@ export const FusionChamber: React.FC = () => {
     return URL.createObjectURL(blob);
   }, []);
 
-  // Helper: Send keypoints to API
+  // Helper: Send keypoints to API (loads markers from localStorage for left/right)
   const sendKeypointsToAPI = useCallback(async () => {
     if (!jobId) {
       throw new Error('No jobId available. Please upload images first.');
@@ -1092,39 +1092,83 @@ export const FusionChamber: React.FC = () => {
       const leftSpecimen = specimens.left;
       const rightSpecimen = specimens.right;
 
+      // 1) Load saved markers from localStorage (left/right)
+      type SavedMarkersPayload = {
+        savedAt: string;
+        side: 'left' | 'right';
+        count: number;
+        markers: { id: string; name: string; pos: [number, number, number] }[];
+      };
+
+      const leftRaw = localStorage.getItem('fusion_markers_left');
+      const rightRaw = localStorage.getItem('fusion_markers_right');
+
+      if (!leftRaw || !rightRaw) {
+        const which = !leftRaw && !rightRaw ? 'LEFT & RIGHT' : (!leftRaw ? 'LEFT' : 'RIGHT');
+        const msg = `Missing saved markers for ${which}. Please EXPORT JSON on both objects before combining.`;
+        setKeypointError(msg);
+        throw new Error(msg);
+      }
+
+      let leftSaved: SavedMarkersPayload | null = null;
+      let rightSaved: SavedMarkersPayload | null = null;
+      try {
+        leftSaved = JSON.parse(leftRaw);
+        rightSaved = JSON.parse(rightRaw);
+      } catch (e) {
+        const msg = 'Failed to parse saved marker JSON. Please re-export markers for both sides.';
+        setKeypointError(msg);
+        throw new Error(msg);
+      }
+
+      if (!leftSaved?.markers?.length || !rightSaved?.markers?.length) {
+        const which = !leftSaved?.markers?.length && !rightSaved?.markers?.length
+          ? 'LEFT & RIGHT'
+          : (!leftSaved?.markers?.length ? 'LEFT' : 'RIGHT');
+        const msg = `No markers found for ${which}. Please EXPORT JSON on both objects before combining.`;
+        setKeypointError(msg);
+        throw new Error(msg);
+      }
+
+      // 2) Convert GLB URLs to base64 (left/right)
       let glb1Base64 = '';
       let glb2Base64 = '';
-
-      // Convert GLB URLs to base64
       if (leftSpecimen.status === 'ready' && leftSpecimen.glbUrl) {
         glb1Base64 = await glbUrlToBase64(leftSpecimen.glbUrl);
+      } else {
+        const msg = 'Left model is not ready. Please generate the 3D model for LEFT first.';
+        setKeypointError(msg);
+        throw new Error(msg);
       }
       if (rightSpecimen.status === 'ready' && rightSpecimen.glbUrl) {
         glb2Base64 = await glbUrlToBase64(rightSpecimen.glbUrl);
+      } else {
+        const msg = 'Right model is not ready. Please generate the 3D model for RIGHT first.';
+        setKeypointError(msg);
+        throw new Error(msg);
       }
 
-      // Prepare keypoints JSON (convert coords to Blender)
+      // 3) Prepare keypoints JSON per side (convert coords to Blender order)
       const keypoints1Json = JSON.stringify({
-        markers: markers.map(m => ({
+        markers: leftSaved.markers.map(m => ({
           id: m.id,
           name: m.name,
-          position: threeToBlender(m.pos as [number, number, number])
+          position: threeToBlender(m.pos as [number, number, number]),
         }))
       });
-      const keypoints2Json = keypoints1Json; // Same markers, already converted
+      const keypoints2Json = JSON.stringify({
+        markers: rightSaved.markers.map(m => ({
+          id: m.id,
+          name: m.name,
+          position: threeToBlender(m.pos as [number, number, number]),
+        }))
+      });
 
-      const payload = {
-        glb1Base64,
-        keypoints1Json,
-        glb2Base64,
-        keypoints2Json
-      };
-
+      // 4) Send payload to API
+      const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
@@ -1133,9 +1177,7 @@ export const FusionChamber: React.FC = () => {
       }
 
       const result = await response.json();
-      console.log('Keypoints sent successfully:', result);
-
-      // Clear error and proceed to next step (polling)
+      console.log('Keypoints (L/R) sent successfully:', result);
       setKeypointError(null);
       return result;
 
@@ -1147,22 +1189,25 @@ export const FusionChamber: React.FC = () => {
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, markers, glbUrlToBase64, threeToBlender]);
+  }, [jobId, specimens, glbUrlToBase64, threeToBlender]);
 
-  // Updated combine handler with keypoints API integration
+  // Updated combine handler with keypoints API integration - validates left/right marker JSONs in localStorage
   const handleCombineWithAPI = useCallback(async () => {
     if (!jobId) {
-      setKeypointError('No jobId found. Please upload images first.');
+      setKeypointError('No jobId found. Please upload/generate both models first.');
       return;
     }
 
-    if (markers.length === 0) {
-      setKeypointError('Please add keypoint markers before combining.');
+    // Ensure both sides have exported markers saved in localStorage
+    const L = localStorage.getItem('fusion_markers_left');
+    const R = localStorage.getItem('fusion_markers_right');
+    if (!L || !R) {
+      setKeypointError('Please EXPORT JSON for both LEFT and RIGHT before combining.');
       return;
     }
 
     try {
-      // Send keypoints to API
+      // Send keypoints for left/right sets
       await sendKeypointsToAPI();
 
       // Capture preview and open result modal for status polling
@@ -1170,19 +1215,18 @@ export const FusionChamber: React.FC = () => {
       openResultModal({
         previewImageUrl: preview,
         meta: {
-          markers: markers.length,
+          // show counts from saved payloads to the modal metadata if needed
           leftReady: specimens.left.status === 'ready',
           rightReady: specimens.right.status === 'ready',
           jobId,
           ts: Date.now(),
         },
       });
-
     } catch (error) {
       console.error('Combine operation failed:', error);
-      // Error already set in sendKeypointsToAPI
+      // keypointError is already handled in sendKeypointsToAPI
     }
-  }, [jobId, markers, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
+  }, [jobId, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
   // [FUSION-INTEGRATION-2-END]
 
   // [FUSION-INTEGRATION-3] React to backend fusionStatus changes (sequential: GLB1 → GLB2)

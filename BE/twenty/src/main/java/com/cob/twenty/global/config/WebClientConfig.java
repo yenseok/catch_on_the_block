@@ -29,7 +29,7 @@ public class WebClientConfig {
         // (B) 커넥션/첫 바이트 대기 타임아웃 (읽기 핸들러는 두지 않음)
         HttpClient httpClient = HttpClient.create()
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 15_000)
-            .responseTimeout(Duration.ofMinutes(5)) // 서버가 첫 바이트 보낼 때까지
+            .responseTimeout(Duration.ofMinutes(15)) // 서버가 첫 바이트 보낼 때까지
             .compress(true);
 
         return WebClient.builder()

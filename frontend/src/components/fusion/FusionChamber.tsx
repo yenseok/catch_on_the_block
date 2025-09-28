@@ -31,6 +31,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { useFusionStore, type JointMarker, type SlotId } from '../../stores/fusionStore';
 import { normalizeGLB } from '../../utils/normalizeGLB';
+import { fusionApi } from '../../api/fusionApi';
 
 // Type declaration for window.gc
 declare global {
@@ -40,7 +41,7 @@ declare global {
 }
 
 export const FusionChamber: React.FC = () => {
-  const { specimens, clearSpecimen, openResultModal, jobId } = useFusionStore();
+  const { specimens, clearSpecimen, openResultModal, jobId, fusionStatus, setGLB } = useFusionStore();
   const mountRef = useRef<HTMLDivElement>(null);
 
   console.log('FusionChamber - Component rendered, specimens:', specimens);
@@ -926,6 +927,16 @@ export const FusionChamber: React.FC = () => {
     }
   }, []);
 
+  // Helper: Convert base64 (GLB) to ObjectURL
+  const base64ToGlbUrl = useCallback((base64: string): string => {
+    const byteChars = atob(base64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: 'model/gltf-binary' });
+    return URL.createObjectURL(blob);
+  }, []);
+
   // Helper: Send keypoints to API
   const sendKeypointsToAPI = useCallback(async () => {
     if (!jobId) {
@@ -1031,6 +1042,47 @@ export const FusionChamber: React.FC = () => {
     }
   }, [jobId, markers, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
   // [FUSION-INTEGRATION-2-END]
+
+  // [FUSION-INTEGRATION-3] React to backend fusionStatus changes
+  useEffect(() => {
+    const fetchAndApply = async () => {
+      if (!jobId) return;
+      try {
+        // Define a narrow response type here
+        interface FusionStatusResponse {
+          status: "PENDING" | "PROCESSING" | "WAITING_FOR_KEYPOINTS" | "PROCESSING_FUSION" | "COMPLETED" | "FAILED";
+          glb1Base64?: string;
+          glb2Base64?: string;
+          result?: string; // fused FBX base64 (optional)
+        }
+        const res = (await fusionApi.getFusionStatus(jobId)) as FusionStatusResponse;
+
+        if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
+          // If GLBs are present from backend, convert and set into store (left/right)
+          if (res?.glb1Base64) {
+            const url1 = base64ToGlbUrl(res.glb1Base64);
+            setGLB('left', url1);
+          }
+          if (res?.glb2Base64) {
+            const url2 = base64ToGlbUrl(res.glb2Base64);
+            setGLB('right', url2);
+          }
+        } else if (fusionStatus === 'COMPLETED') {
+          // Optionally, if result is present we could open a modal or trigger download pathway.
+          // For now we just log; UI already has a result modal pathway via handleCombineWithAPI() preview.
+          if (res?.result) {
+            console.log('[FusionChamber] Fusion COMPLETED, result FBX base64 available (length):', res.result.length);
+          }
+        }
+      } catch (e) {
+        console.warn('[FusionChamber] Failed to fetch status payload:', e);
+      }
+    };
+
+    if (fusionStatus === 'WAITING_FOR_KEYPOINTS' || fusionStatus === 'COMPLETED') {
+      fetchAndApply();
+    }
+  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB]);
 
   // Effect: Setup scene
   useEffect(() => {

@@ -46,6 +46,11 @@ interface FusionStore {
   openResultModal: (payload: FusionResult) => void;
   closeResultModal: () => void;
   saveResult: () => void; // 하단 “저장하기” 버튼 핸들러
+
+  fusionStatus?: string;
+  setFusionStatus: (status: string) => void;
+  setResult: (result: FusionResult) => void;
+  clearResult: () => void;
 }
 
 export const useFusionStore = create<FusionStore>((set, get) => ({
@@ -207,5 +212,10 @@ export const useFusionStore = create<FusionStore>((set, get) => ({
     document.body.appendChild(a);
     a.click();
     a.remove();
-  }
+  },
+
+  fusionStatus: undefined,
+  setFusionStatus: (fusionStatus: string) => set({ fusionStatus }),
+  setResult: (result: FusionResult) => set({ resultPayload: result }),
+  clearResult: () => set({ resultPayload: undefined }),
 }));

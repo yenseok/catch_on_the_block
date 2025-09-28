@@ -927,6 +927,11 @@ export const FusionChamber: React.FC = () => {
     }
   }, []);
 
+  // Helper: Convert Three.js coords to Blender coords (x,y,z) -> (x,z,y)
+  const threeToBlender = useCallback((p: [number, number, number]): [number, number, number] => {
+    return [p[0], p[2], p[1]];
+  }, []);
+
   // Helper: Convert base64 (GLB) to ObjectURL
   const base64ToGlbUrl = useCallback((base64: string): string => {
     const byteChars = atob(base64);
@@ -961,15 +966,15 @@ export const FusionChamber: React.FC = () => {
         glb2Base64 = await glbUrlToBase64(rightSpecimen.glbUrl);
       }
 
-      // Prepare keypoints JSON
+      // Prepare keypoints JSON (convert coords to Blender)
       const keypoints1Json = JSON.stringify({
         markers: markers.map(m => ({
           id: m.id,
           name: m.name,
-          position: m.pos
+          position: threeToBlender(m.pos as [number, number, number])
         }))
       });
-      const keypoints2Json = keypoints1Json; // Same keypoints for both models for now
+      const keypoints2Json = keypoints1Json; // Same markers, already converted
 
       const payload = {
         glb1Base64,
@@ -1005,7 +1010,7 @@ export const FusionChamber: React.FC = () => {
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, markers, glbUrlToBase64]);
+  }, [jobId, specimens, markers, glbUrlToBase64, threeToBlender]);
 
   // Updated combine handler with keypoints API integration
   const handleCombineWithAPI = useCallback(async () => {

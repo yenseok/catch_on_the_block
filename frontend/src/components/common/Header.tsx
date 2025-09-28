@@ -165,8 +165,10 @@ export default function Header({ onGoHome }: HeaderProps) {
                 {currentUser.username}
               </div>
               <div className="text-emerald-300/60 font-mono text-xs truncate max-w-[200px]">
-                {currentUser.walletAddress.slice(0, 6)}...
-                {currentUser.walletAddress.slice(-4)}
+                {currentUser.walletAddress
+                  ? `${currentUser.walletAddress.slice(0, 6)}...${currentUser.walletAddress.slice(-4)}`
+                  : "No Wallet"
+                }
               </div>
             </div>
 

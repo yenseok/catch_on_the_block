@@ -20,7 +20,12 @@ spring:
         format_sql: false
         show_sql: false
         dialect: org.hibernate.dialect.MySQLDialect
-    defer-datasource-initialization: false
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      mode: always                           # 내장 DB가 아니어도 실행
+      data-locations: classpath:data.sql
 
   # 멀티파트 설정은 spring.servlet.multipart 아래에만 둡니다.
   servlet:

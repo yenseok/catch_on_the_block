@@ -14,15 +14,12 @@ import org.web3j.tx.TransactionManager;
 @Configuration
 public class Web3Config {
 
-    // ✅ 프로퍼티 키를 spring.web3j.client-address 로 통일
     @Value("${spring.web3j.client-address}")
     private String rpcUrl;
 
-    // 트랜잭션 보내는 서비스라면 필요
     @Value("${BLOCKCHAIN_ADMIN_PRIVATE_KEY:}")
     private String adminPrivateKey;
 
-    // ganache --networkId 5777 과 맞춰주세요
     @Value("${BLOCKCHAIN_CHAIN_ID:5777}")
     private long chainId;
 
@@ -43,8 +40,9 @@ public class Web3Config {
         return Credentials.create(adminPrivateKey.isBlank() ? "0x00" : adminPrivateKey);
     }
 
-    @Bean
-    public TransactionManager transactionManager(Web3j web3j, Credentials credentials) {
+    // 🔴 기존 이름(transactionManager) 대신 별도 이름으로 등록
+    @Bean(name = "web3TxManager")
+    public TransactionManager web3TxManager(Web3j web3j, Credentials credentials) {
         return new RawTransactionManager(web3j, credentials, chainId);
     }
 }

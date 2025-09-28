@@ -39,6 +39,7 @@ interface FusionStore {
   jobId?: string;
   setJobId: (jobId: string) => void;
   clearJobId: () => void;
+  ensureJobId: () => Promise<string>;
 
   // === 조합 결과 모달 상태/액션 ===
   resultModalOpen: boolean;
@@ -189,6 +190,19 @@ export const useFusionStore = create<FusionStore>((set, get) => ({
   jobId: undefined,
   setJobId: (jobId: string) => set({ jobId }),
   clearJobId: () => set({ jobId: undefined }),
+  ensureJobId: async () => {
+    const cur = get().jobId;
+    if (cur) return cur;
+    try {
+      // 최초 1회만 백엔드에 start 요청하여 jobId 발급
+      const { jobId } = await (await import('../api/fusionApi')).fusionApi.start();
+      set({ jobId });
+      return jobId;
+    } catch (e) {
+      console.error('❌ ensureJobId failed:', e);
+      throw e;
+    }
+  },
 
   // === 결과 모달 상태/액션 구현 ===
   resultModalOpen: false,

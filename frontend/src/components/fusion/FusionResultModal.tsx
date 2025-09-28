@@ -12,7 +12,7 @@ export default function FusionResultModal() {
   const [retryCount, setRetryCount] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const pollingIntervalRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // [FUSION-INTEGRATION-3-START]
@@ -40,24 +40,22 @@ export default function FusionResultModal() {
 
       console.log('Fusion status:', data);
 
-      if (data.status === 'success') {
+      const s = String(data.status || '').toUpperCase();
+      if (s === 'COMPLETED' || s === 'SUCCESS') {
         setPollingStatus('success');
-        // Stop polling
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
+        if (pollingIntervalRef.current !== null) {
+          window.clearInterval(pollingIntervalRef.current);
           pollingIntervalRef.current = null;
         }
         setRetryCount(0);
-      } else if (data.status === 'failed' || data.status === 'error') {
+      } else if (s === 'FAILED' || s === 'ERROR') {
         setPollingStatus('failed');
         setErrorMessage(data.errorMessage || 'Fusion processing failed');
-        // Stop polling
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
+        if (pollingIntervalRef.current !== null) {
+          window.clearInterval(pollingIntervalRef.current);
           pollingIntervalRef.current = null;
         }
       } else {
-        // Still processing, continue polling
         setPollingStatus('polling');
       }
 
@@ -71,8 +69,8 @@ export default function FusionResultModal() {
       if (retryCount >= 3) {
         setPollingStatus('failed');
         setErrorMessage(error instanceof Error ? error.message : 'Status polling failed');
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
+        if (pollingIntervalRef.current !== null) {
+          window.clearInterval(pollingIntervalRef.current);
           pollingIntervalRef.current = null;
         }
       }
@@ -90,13 +88,13 @@ export default function FusionResultModal() {
       pollFusionStatus();
 
       // Set up polling interval (3 seconds)
-      pollingIntervalRef.current = setInterval(pollFusionStatus, 3000);
+      pollingIntervalRef.current = window.setInterval(pollFusionStatus, 3000);
     }
 
     return () => {
       // Comprehensive cleanup on unmount
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
+      if (pollingIntervalRef.current !== null) {
+        window.clearInterval(pollingIntervalRef.current);
         pollingIntervalRef.current = null;
       }
       if (abortControllerRef.current) {
@@ -199,8 +197,8 @@ export default function FusionResultModal() {
   // Enhanced close handler with comprehensive cleanup
   const handleClose = useCallback(() => {
     // Cleanup polling intervals
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
+    if (pollingIntervalRef.current !== null) {
+      window.clearInterval(pollingIntervalRef.current);
       pollingIntervalRef.current = null;
     }
 
@@ -297,9 +295,7 @@ export default function FusionResultModal() {
 
         {/* Preview 영역: API 결과 우선, 없으면 기존 이미지 */}
         <div className="aspect-video bg-slate-800/80 rounded-lg overflow-hidden mb-4 flex items-center justify-center">
-          {statusData?.result ? (
-            <GLBViewer glbUrl={statusData.result} width="100%" height="100%" />
-          ) : statusData?.glb1Base64 ? (
+          {statusData?.glb1Base64 ? (
             <GLBViewer glbUrl={`data:model/gltf-binary;base64,${statusData.glb1Base64}`} width="100%" height="100%" />
           ) : resultPayload?.resultGlbUrl ? (
             <GLBViewer glbUrl={resultPayload.resultGlbUrl} width="100%" height="100%" />

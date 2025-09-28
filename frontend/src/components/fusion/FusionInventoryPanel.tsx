@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useFusionStore, type SlotId } from "../../stores/fusionStore";
+import { fusionApi } from "../../api/fusionApi";
 import { GLBViewer } from "../../utils/GLBViewer";
 
 // Derive specimen type from the store without referencing a value
@@ -40,7 +41,7 @@ interface FusionInventoryPanelProps {
 }
 
 export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
-  const { specimens, uploadMock, clearSpecimen, setJobId } = useFusionStore();
+  const { specimens, uploadMock, clearSpecimen, setJobId, setFusionStatus, jobId } = useFusionStore();
   const specimen = specimens[slotId] as ExtendedSpecimen;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -51,6 +52,45 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [isSubmittingPair, setIsSubmittingPair] = useState(false);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
+  const [lastJobId, setLastJobId] = useState<string | null>(null);
+
+  // Status API response type (local)
+  interface FusionStatusResponse {
+    status: "PENDING" | "PROCESSING" | "WAITING_FOR_KEYPOINTS" | "PROCESSING_FUSION" | "COMPLETED" | "FAILED";
+    glb1Base64?: string;
+    glb2Base64?: string;
+    result?: string;
+    updatedAt?: string;
+  }
+
+  // [FUSION-INTEGRATION-2] Poll fusion status when jobId is set
+  useEffect(() => {
+    const activeJobId = jobId || lastJobId;
+    if (!activeJobId) return;
+
+    let intervalId: number | null = null;
+
+    const poll = async () => {
+      try {
+        const res = (await fusionApi.getFusionStatus(activeJobId)) as FusionStatusResponse;
+        if (res && res.status) {
+          setFusionStatus(res.status);
+        }
+      } catch {
+        // ignore transient errors
+      }
+    };
+
+    // do an immediate fetch, then poll
+    poll();
+    intervalId = window.setInterval(poll, 3000);
+
+    return () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [jobId, lastJobId, setFusionStatus]);
 
   const otherSlotId: SlotId = slotId === 'left' ? 'right' : 'left';
 
@@ -211,6 +251,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         const { jobId, statusUrl } = json || {};
         if (jobId) {
           setJobId(jobId);
+          setLastJobId(jobId);
           console.log('[FusionInventoryPanel] 3D job submitted:', { jobId, statusUrl });
         } else {
           throw new Error('Invalid response: jobId missing');
@@ -426,4 +467,4 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
       </div>
     </div>
   );
-}; 
+};

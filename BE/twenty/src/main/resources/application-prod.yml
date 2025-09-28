@@ -27,7 +27,12 @@ upload:
 
 custom:
   service:
-    url: "https://j13a208t.p.ssafy.io"
+    url: "https://j13a208.p.ssafy.io"
+
+app:
+  fastapi:
+    base-url: https://kg2224-genesis-lab.hf.space
+
 
 
 storage:
@@ -43,7 +48,6 @@ file:
     path: ${FILE_OUTPUT_PATH:/app/storage/output}
   temp:
     path: ${FILE_TEMP_PATH:/app/storage/temp}
-
 
 logging:
   level:

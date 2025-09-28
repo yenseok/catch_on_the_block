@@ -10,6 +10,5 @@ import lombok.AllArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AiFusionRequest {
-    private String image1Base64;  // 2D 이미지1 Base64
-    private String image2Base64;  // 2D 이미지2 Base64
+    private String imageBase64;  // 2D 이미지 Base64 (단일 이미지)
 }

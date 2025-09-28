@@ -6,6 +6,8 @@ export interface User {
   username: string;
   email: string;
   walletAddress: string | null;
+  isActive: boolean;
+  createdAt: string;
 }
 
 export interface ApiResponse<T> {
@@ -19,7 +21,6 @@ const PATH = {
   logout: "/api/users/logout",
   signup: "/api/users/signin",   // 서버가 signin 으로 구현됨
   me:     "/api/users/me",
-  check:  "/api/users/auth/check",
 };
 
 // 공통 에러 메시지 추출기
@@ -31,25 +32,30 @@ const extractApiError = (err: any): string =>
   "요청에 실패했습니다.";
 
 export const authApi = {
-  /** 로그인: email + password */
-  login: async (username: string, password: string) => {
-    const { data } = await apiClient.post("/api/users/login", {
-      username,           // ✅ username으로 전송
-      password,
-    });
-    return data;          // { success, message, result }
+  /** 로그인: username + password */
+  login: async (username: string, password: string): Promise<ApiResponse<User>> => {
+    try {
+      const { data } = await apiClient.post(PATH.login, {
+        username,
+        password,
+      });
+
+      return data as ApiResponse<User>;
+    } catch (error: any) {
+      console.error("❌ Login API Request Error:", error);
+      throw new Error(extractApiError(error));
+    }
   },
 
   /** 회원가입 */
   signup: async (
     username: string,
     email: string,
-    password: string,
-    walletAddress: string
+    password: string
   ): Promise<ApiResponse<User>> => {
     try {
       const { data } = await apiClient.post(PATH.signup, {
-        username, email, password, walletAddress,
+        username, email, password,
       });
       return data as ApiResponse<User>;
     } catch (error: any) {
@@ -83,8 +89,8 @@ export const authApi = {
   /** 인증 상태 체크 (세션) */
   checkAuth: async (): Promise<boolean> => {
     try {
-      const { data } = await apiClient.get(PATH.check);
-      return !!(data?.result?.authenticated);
+      const user = await authApi.getCurrentUser();
+      return !!user;
     } catch {
       return false;
     }

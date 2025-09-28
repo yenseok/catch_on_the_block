@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useParams, useNavigate } from "react-router-dom";
 import Header from "../../components/common/Header";
-import { GLBViewer } from "../../utils/GLBViewer";
+import { MarketGLBViewer } from "../../utils/MarketGLBViewer";
 import { itemApi } from "../../api/itemApi";
 import { purchaseApi } from "../../api/purchaseApi";
 
@@ -200,7 +200,7 @@ export default function ItemDetailPage() {
               transition={{ duration: 0.8, delay: 0.2 }}
             >
               <div className="aspect-square bg-slate-900/60 rounded-lg overflow-hidden">
-                <GLBViewer
+                <MarketGLBViewer
                   glbUrl={item.modelFileUrl || ""}
                   width="100%"
                   height="100%"

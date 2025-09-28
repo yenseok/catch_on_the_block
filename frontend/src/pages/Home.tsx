@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import Header from "../components/common/Header";
-import { GLBViewer } from "../utils/GLBViewer";
+import { MarketGLBViewer } from "../utils/MarketGLBViewer";
 import FusionBanner from "../components/home/FusionBanner";
 import { itemApi } from "../api/itemApi";
 // import { fetchAssets } from "../utils/mockAssets";
@@ -323,7 +323,7 @@ export default function Home() {
                   >
                     {/* GLB 뷰어 영역 */}
                     <div className="h-48 bg-slate-900/60 relative overflow-hidden">
-                      <GLBViewer
+                      <MarketGLBViewer
                         glbUrl={asset.modelFileUrl || ""}
                         width="100%"
                         height="100%"

@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: "twenty-nginx"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+      - ./storage:/usr/share/nginx/storage
+    depends_on:
+      - frontend
+      - backend
+    restart: always
+    networks:
+      - twenty_network
+
+  frontend:
+    image: yes130/twenty-fe:latest
+    container_name: "twenty-frontend"
+    # ports:
+    #   - "3000:80"
+    depends_on:
+      - backend
+    restart: always
+    networks:
+      - twenty_network
+
+  backend:
+    image: yes130/twenty-be:latest
+    container_name: "twenty-backend"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ganache:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/twenty_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
+      SPRING_DATASOURCE_USERNAME: twenty_user
+      SPRING_DATASOURCE_PASSWORD: twenty_password123
+      SPRING_WEB3J_CLIENT_ADDRESS: http://ganache:8545
+      SPRING_WEB3J_ADMIN_CLIENT: "true"
+      BLOCKCHAIN_ADMIN_PRIVATE_KEY: "0x9dfabc0c79407102aadc710a7c5986993c89405a0b8f271d1ad74445d1f93a0f"
+      BLOCKCHAIN_ADMIN_ADDRESS: "0x877f590a1accaffd5e420558594b87959002b2f2"
+      # Contract Addresses
+      PURCHASE_RECORD_CONTRACT_ADDRESS: "0x714FdC43E2810b7e010721dD2EC9612A859C96CA"
+
+      TOKEN_CONTRACT_ADDRESS: "0x714FdC43E2810b7e010721dD2EC9612A859C96CA"
+      ITEM_INVENTORY_CONTRACT_ADDRESS: "0xBe633B3Ec7DEff64F52Ef2f5A8DE135Db4553381"
+      ESCROW_CONTRACT_ADDRESS: "0xBB89805aa7Fc03fbC9920C1f3A3bE198dc9025A0"
+      # File Paths
+      STORAGE_ROOT: /app/storage
+      FILE_UPLOAD_PATH: /app/storage
+    volumes:
+      - ./storage:/app/storage
+    ports:
+      - "8080:8080"
+    restart: always
+    networks:
+      - twenty_network
+
+  mysql:
+    image: mysql:8.0
+    container_name: "twenty-mysql"
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      MYSQL_ROOT_PASSWORD: twenty_root_pw!
+      MYSQL_DATABASE: twenty_db
+      MYSQL_USER: twenty_user
+      MYSQL_PASSWORD: twenty_password123
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    restart: always
+    networks:
+      - twenty_network
+
+  ganache:
+    build: ./ganache
+    container_name: "twenty-ganache"
+    ports:
+      - "8545:8545"
+    command: >
+      --host 0.0.0.0
+      --networkId 5777
+      --mnemonic "derive test sing talk topic viable sort above manage supply stay average"
+      --db /ganache_data
+    volumes:
+      - ganache_data:/ganache_data
+    restart: always
+    networks:
+      - twenty_network
+
+networks:
+  twenty_network:
+    name: deploy_twenty_network
+
+volumes:
+  mysql_data:
+  ganache_data:

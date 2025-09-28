@@ -1,28 +1,42 @@
 // src/components/fusion/FusionChamber.tsx
-// Keypoint guide (17 points)
+// Keypoint guide (15 points) — legs + spine order matches EXPORT_NAME_GUIDE
 type KeypointDef = { id: number; label: string };
 
 const KEYPOINTS_GUIDE: KeypointDef[] = [
-  { id: 1, label: 'Left Eye' },
-  { id: 2, label: 'Right Eye' },
-  { id: 3, label: 'Nose' },
-  { id: 4, label: 'Neck' },
-  { id: 5, label: 'Root of Tail' },
-  { id: 6, label: 'Left Shoulder' },
-  { id: 7, label: 'Left Elbow' },
-  { id: 8, label: 'Left Front Paw' },
-  { id: 9, label: 'Right Shoulder' },
-  { id: 10, label: 'Right Elbow' },
-  { id: 11, label: 'Right Front Paw' },
-  { id: 12, label: 'Left Hip' },
-  { id: 13, label: 'Left Knee' },
-  { id: 14, label: 'Left Back Paw' },
-  { id: 15, label: 'Right Hip' },
-  { id: 16, label: 'Right Knee' },
-  { id: 17, label: 'Right Back Paw' },
+  // Front Left (FL)
+  { id: 1,  label: 'Left Shoulder' },   // FL1
+  { id: 2,  label: 'Left Elbow' },      // FL2
+  { id: 3,  label: 'Left Front Paw' },  // FL3
+  // Front Right (FR)
+  { id: 4,  label: 'Right Shoulder' },  // FR1
+  { id: 5,  label: 'Right Elbow' },     // FR2
+  { id: 6,  label: 'Right Front Paw' }, // FR3
+  // Back Left (BL)
+  { id: 7,  label: 'Left Hip' },        // BL1
+  { id: 8,  label: 'Left Knee' },       // BL2
+  { id: 9,  label: 'Left Back Paw' },   // BL3
+  // Back Right (BR)
+  { id: 10, label: 'Right Hip' },       // BR1
+  { id: 11, label: 'Right Knee' },      // BR2
+  { id: 12, label: 'Right Back Paw' },  // BR3
+  // Spine (S)
+  { id: 13, label: 'Root of Tail' },    // S1
+  { id: 14, label: 'Neck' },            // S2
+  { id: 15, label: 'Eye Midpoint' },    // S3 (midpoint of both eyes)
 ];
 
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+// New export naming for JSON schema (legs + spine)
+// FL/FR/BL/BR = Front/Back Left/Right, 1: shoulder, 2: elbow (knee for back), 3: paw
+// S1: root of tail, S2: neck, S3: midpoint of both eyes
+const EXPORT_NAME_GUIDE: string[] = [
+  'FL1','FL2','FL3',
+  'FR1','FR2','FR3',
+  'BL1','BL2','BL3',
+  'BR1','BR2','BR3',
+  'S1','S2','S3'
+];
+
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 const APPLY_NORMALIZE = true;
 const SAFE_MODE = false; // TransformControls 활성화
 import * as THREE from 'three';
@@ -970,24 +984,20 @@ export const FusionChamber: React.FC = () => {
     setDepthValue(0);
   }, []);
 
-  // Export markers to localStorage instead of file (per active slot)
+  // Export markers to localStorage in new array schema (per active slot)
   const exportMarkers = useCallback(() => {
-    const exportData = markers.map(marker => ({
-      id: marker.id,
-      name: marker.name,
-      pos: marker.pos,
+    // Build array of { name, x, y, z } matching requested schema
+    const exportArray = markers.map((m, i) => ({
+      name: EXPORT_NAME_GUIDE[i] ?? m.name ?? `P${i+1}`,
+      x: m.pos[0],
+      y: m.pos[1],
+      z: m.pos[2],
     }));
 
     const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
-    const payload = {
-      savedAt: new Date().toISOString(),
-      side: activeSlot,
-      count: exportData.length,
-      markers: exportData,
-    };
     try {
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-      console.log(`[FusionChamber] Saved markers to localStorage: ${storageKey}`, payload);
+      localStorage.setItem(storageKey, JSON.stringify(exportArray));
+      console.log(`[FusionChamber] Saved markers to localStorage (${storageKey}) in array schema`, exportArray);
       // Prepare for next object step: clear markers and flip button to NEXT OBJECT
       clearMarkersOnly();
       setPostExportPendingSwitch(true);
@@ -1092,13 +1102,8 @@ export const FusionChamber: React.FC = () => {
       const leftSpecimen = specimens.left;
       const rightSpecimen = specimens.right;
 
-      // 1) Load saved markers from localStorage (left/right)
-      type SavedMarkersPayload = {
-        savedAt: string;
-        side: 'left' | 'right';
-        count: number;
-        markers: { id: string; name: string; pos: [number, number, number] }[];
-      };
+      // 1) Load saved markers from localStorage (left/right) — new array schema
+      type SavedPoint = { name: string; x: number; y: number; z: number };
 
       const leftRaw = localStorage.getItem('fusion_markers_left');
       const rightRaw = localStorage.getItem('fusion_markers_right');
@@ -1110,25 +1115,39 @@ export const FusionChamber: React.FC = () => {
         throw new Error(msg);
       }
 
-      let leftSaved: SavedMarkersPayload | null = null;
-      let rightSaved: SavedMarkersPayload | null = null;
+      let leftArr: SavedPoint[] | null = null;
+      let rightArr: SavedPoint[] | null = null;
       try {
-        leftSaved = JSON.parse(leftRaw);
-        rightSaved = JSON.parse(rightRaw);
+        leftArr = JSON.parse(leftRaw) as SavedPoint[];
+        rightArr = JSON.parse(rightRaw) as SavedPoint[];
       } catch (e) {
         const msg = 'Failed to parse saved marker JSON. Please re-export markers for both sides.';
         setKeypointError(msg);
         throw new Error(msg);
       }
 
-      if (!leftSaved?.markers?.length || !rightSaved?.markers?.length) {
-        const which = !leftSaved?.markers?.length && !rightSaved?.markers?.length
+      if (!Array.isArray(leftArr) || !leftArr.length || !Array.isArray(rightArr) || !rightArr.length) {
+        const which = (!leftArr || !leftArr.length) && (!rightArr || !rightArr.length)
           ? 'LEFT & RIGHT'
-          : (!leftSaved?.markers?.length ? 'LEFT' : 'RIGHT');
+          : ((!leftArr || !leftArr.length) ? 'LEFT' : 'RIGHT');
         const msg = `No markers found for ${which}. Please EXPORT JSON on both objects before combining.`;
         setKeypointError(msg);
         throw new Error(msg);
       }
+
+      // 1.5) Build keypoints JSON strings in **flat array schema** expected by backend
+      // Convert Three.js (x,y,z) -> Blender (x,z,y), then emit as { name, x, y, z }
+      const leftMapped = leftArr.map(p => {
+        const [x, z, y] = threeToBlender([p.x, p.y, p.z]);
+        return { name: p.name, x, y, z };
+      });
+      const rightMapped = rightArr.map(p => {
+        const [x, z, y] = threeToBlender([p.x, p.y, p.z]);
+        return { name: p.name, x, y, z };
+      });
+
+      const keypoints1Json = JSON.stringify(leftMapped);
+      const keypoints2Json = JSON.stringify(rightMapped);
 
       // 2) Convert GLB URLs to base64 (left/right)
       let glb1Base64 = '';
@@ -1148,23 +1167,7 @@ export const FusionChamber: React.FC = () => {
         throw new Error(msg);
       }
 
-      // 3) Prepare keypoints JSON per side (convert coords to Blender order)
-      const keypoints1Json = JSON.stringify({
-        markers: leftSaved.markers.map(m => ({
-          id: m.id,
-          name: m.name,
-          position: threeToBlender(m.pos as [number, number, number]),
-        }))
-      });
-      const keypoints2Json = JSON.stringify({
-        markers: rightSaved.markers.map(m => ({
-          id: m.id,
-          name: m.name,
-          position: threeToBlender(m.pos as [number, number, number]),
-        }))
-      });
-
-      // 4) Send payload to API
+      // 3) Send payload to API
       const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
@@ -1442,6 +1445,22 @@ export const FusionChamber: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // ---- UI: combine availability computed outside of JSX (no IIFEs) ----
+  const canCombine = useMemo(() => {
+    const leftReady = specimens.left.status === 'ready';
+    const rightReady = specimens.right.status === 'ready';
+    let hasL = false, hasR = false;
+    try {
+      hasL = !!localStorage.getItem('fusion_markers_left');
+      hasR = !!localStorage.getItem('fusion_markers_right');
+    } catch {}
+    return leftReady && rightReady && hasL && hasR && !isSendingKeypoints;
+  }, [specimens.left.status, specimens.right.status, isSendingKeypoints]);
+
+  const combineLabel = isSendingKeypoints
+    ? '전송 중...'
+    : (canCombine ? 'COMBINE' : 'COMBINE (LOCKED)');
+
   return (
     <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
       {/* 상단 헤더 */}
@@ -1449,9 +1468,7 @@ export const FusionChamber: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-            <span className="text-emerald-400 text-sm font-mono">
-              FUSION CHAMBER
-            </span>
+            <span className="text-emerald-400 text-sm font-mono">FUSION CHAMBER</span>
             <span className="ml-3 text-xs text-emerald-300/60 font-mono">(ESC to remove)</span>
           </div>
           <div className="flex items-center space-x-2">
@@ -1461,188 +1478,58 @@ export const FusionChamber: React.FC = () => {
             >
               KEYPOINT GUIDE
             </button>
-
-            {/* ✅ COMBINE 버튼 */}
             <button
               onClick={handleCombineWithAPI}
-              disabled={!(specimens.left.status === 'ready' || specimens.right.status === 'ready') || isSendingKeypoints}
+              disabled={!canCombine}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-                (specimens.left.status === 'ready' || specimens.right.status === 'ready') && !isSendingKeypoints
-                  ? 'border-emerald-400/60 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+                canCombine
+                  ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
                   : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
               }`}
+              title="양쪽 모델이 준비되고 양쪽 키포인트 JSON이 저장된 경우에만 활성화됩니다."
             >
-              {isSendingKeypoints ? 'SENDING...' : 'COMBINE'}
-            </button>
-
-            <button
-              onClick={postExportPendingSwitch ? handleNextObject : exportMarkers}
-              disabled={!postExportPendingSwitch && markers.length === 0}
-              className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-                postExportPendingSwitch
-                  ? 'border-indigo-400/60 bg-indigo-400/10 text-indigo-300 hover:bg-indigo-400/20'
-                  : (markers.length === 0
-                      ? 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
-                      : 'border-cyan-400/60 bg-cyan-400/10 text-cyan-400 hover:bg-cyan-400/20')
-              }`}
-            >
-              {postExportPendingSwitch ? 'NEXT OBJECT' : 'EXPORT JSON'}
+              {combineLabel}
             </button>
           </div>
         </div>
       </div>
 
-      {/* 3D Viewer */}
-      <div
-        ref={mountRef}
-        className="absolute inset-0 pt-16 min-h-[320px]"
-        style={{ zIndex: 1 }}
-      />
+      {/* 3D Canvas Mount */}
+      <div ref={mountRef} className="absolute inset-0" />
 
-      {/* Side Panel - Marker List */}
-      {markers.length > 0 && (
-        <div className="absolute top-16 right-4 w-60 max-h-80 bg-slate-900/90 backdrop-blur-sm border border-emerald-400/40 rounded-lg p-3 overflow-y-auto">
-          <h3 className="text-emerald-400 font-mono text-sm mb-2">JOINT MARKERS ({markers.length})</h3>
-          <div className="space-y-2">
-            {markers.map((marker) => (
-              <div
-                key={marker.id}
-                className={`p-2 rounded border transition-colors cursor-pointer ${
-                  selectedMarker === marker.id
-                    ? 'border-emerald-400/60 bg-emerald-400/10'
-                    : 'border-emerald-400/30 bg-slate-800/60 hover:bg-slate-800/80'
-                }`}
-                onClick={() => selectMarker(marker.id)}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="text-emerald-400 text-xs font-mono">
-                    {marker.name}
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeMarker(marker.id);
-                    }}
-                    className="text-red-400/70 hover:text-red-300 text-xs"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="text-emerald-300/60 text-xs font-mono mt-1">
-                  [{marker.pos[0].toFixed(2)}, {marker.pos[1].toFixed(2)}, {marker.pos[2].toFixed(2)}]
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Status */}
-      <div className="absolute bottom-4 right-4 bg-slate-900/90 backdrop-blur-sm border border-emerald-400/40 rounded-lg p-2">
-        <div className="text-emerald-400 font-mono text-xs">
-          LEFT: {specimens.left.status === 'ready' ? 'LOADED' : 'EMPTY'}
-        </div>
-        <div className="text-emerald-400 font-mono text-xs">
-          RIGHT: {specimens.right.status === 'ready' ? 'LOADED' : 'EMPTY'}
-        </div>
-        <div className="text-emerald-400 font-mono text-xs">
-          MARKERS: {markers.length}
-        </div>
-        <div className="text-emerald-400 font-mono text-xs">
-          ACTIVE: {activeSlot.toUpperCase()}
-        </div>
-        {jobId && (
-          <div className="text-emerald-400 font-mono text-xs">
-            JOB: {jobId.substring(0, 8)}...
-          </div>
-        )}
-      </div>
-
-      {/* Error display */}
-      {keypointError && (
-        <div className="absolute top-16 left-4 right-4 bg-red-900/80 backdrop-blur-sm border border-red-400/60 rounded-lg p-3 z-30">
-          <div className="flex items-center justify-between">
-            <div className="text-red-300 font-mono text-xs">
-              ERROR: {keypointError}
-            </div>
-            <button
-              onClick={() => setKeypointError(null)}
-              className="text-red-400/70 hover:text-red-300 text-xs ml-2"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Depth slider for the most recently placed marker */}
-      <div className="absolute bottom-4 left-4 z-20 bg-slate-900/85 backdrop-blur-sm border border-emerald-400/40 rounded-lg px-3 py-2 w-64">
-        <div className="text-emerald-300/80 text-xs font-mono mb-1 flex items-center justify-between">
-          <span>DEPTH (last marker)</span>
-          <span>{depthValue.toFixed(3)} m</span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={0.2}
-          step={0.005}
-          value={depthValue}
-          onChange={(e) => {
-            const v = parseFloat(e.currentTarget.value);
-            setDepthValue(v);
-            setLastMarkerDepth(v);
-          }}
-          className="w-full accent-emerald-400"
-        />
-      </div>
-
-      {/* Keypoint Guide Modal */}
+      {/* Keypoint Guide Panel */}
       {showGuide && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm">
-          <div className="w-[720px] max-w-[90vw] max-h-[80vh] overflow-auto rounded-xl border border-emerald-400/40 bg-slate-900/95 p-4 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-emerald-400 font-mono text-sm">ANIMAL KEYPOINT GUIDE (17)</h3>
+        <div className="absolute bottom-3 left-3 right-3 z-20">
+          <div className="bg-slate-900/80 rounded-lg border border-emerald-400/30 p-3 text-emerald-300 text-xs font-mono">
+            <div className="mb-2 flex items-center justify-between">
+              <span>KEYPOINT GUIDE</span>
               <button
                 onClick={() => setShowGuide(false)}
-                className="px-2 py-1 text-xs font-mono rounded border border-emerald-400/60 text-emerald-400 hover:bg-emerald-400/10"
+                className="px-2 py-0.5 rounded border border-emerald-400/50 hover:bg-emerald-400/10"
               >
-                CLOSE
+                Close
               </button>
             </div>
+            <ol className="grid grid-cols-3 gap-2">
+              {KEYPOINTS_GUIDE.map((k) => (
+                <li key={k.id} className="flex items-center space-x-2">
+                  <span className="w-6 text-right">{k.id}.</span>
+                  <span>{k.label}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
 
-            <div className="text-emerald-300/80 text-xs font-mono space-y-1 mb-3">
-              <div>• Shift + Click: place a joint marker on the model surface.</div>
-              <div>• Click a marker: select it, then drag the gizmo (or use arrow/W/S keys) to fine-tune.</div>
-              <div>• ESC: remove the most recently added marker.</div>
-              <div>• Export JSON: saves the list of keypoints as [x, y, z] coordinates.</div>
-            </div>
-
-            {/* Table of keypoints */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                {KEYPOINTS_GUIDE.slice(0, 9).map(k => (
-                  <div key={k.id} className="flex items-center gap-2 text-emerald-200/90 text-xs font-mono">
-                    <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">{k.id}</span>
-                    <span>{k.label}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-1">
-                {KEYPOINTS_GUIDE.slice(9).map(k => (
-                  <div key={k.id} className="flex items-center gap-2 text-emerald-200/90 text-xs font-mono">
-                    <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">{k.id}</span>
-                    <span>{k.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-4 text-[11px] text-emerald-300/60 font-mono">
-              Tip: Place 1–4 near the face (eyes/nose/neck), 5 at the tail root, 6–11 for front legs (L/R shoulder→elbow→paw), and 12–17 for hips to back paws (L/R hip→knee→paw).
-            </div>
+      {/* Error banner */}
+      {keypointError && (
+        <div className="absolute bottom-3 left-3 right-3 z-20">
+          <div className="bg-red-900/60 border border-red-400/40 text-red-100 text-xs font-mono rounded p-2">
+            {keypointError}
           </div>
         </div>
       )}
     </div>
   );
-};
+}

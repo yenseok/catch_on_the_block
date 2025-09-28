@@ -44,6 +44,7 @@ file:
   temp:
     path: ${FILE_TEMP_PATH:/app/storage/temp}
 
+
 logging:
   level:
     com.cob.twenty: INFO

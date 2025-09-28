@@ -22,10 +22,10 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: true
 
-#  sql:
-#    init:
-#      mode: always
-#      data-locations: classpath:data.sql
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:data.sql
 
 storage:
   root: ${STORAGE_ROOT:./storage}
@@ -52,9 +52,9 @@ custom:
   service:
     url: "http://localhost:8080"
 
-app:
-  fastapi:
-    base-url: http://localhost:8000
+#app:
+#  fastapi:
+#    base-url: http://localhost:8000
 
 blockchain:
   ganache:
@@ -64,9 +64,7 @@ blockchain:
     private-key: ${ADMIN_PRIVATE_KEY}
     address: ${ADMIN_ADDRESS}
   contracts:
-    token: ${TOKEN_CONTRACT_ADDRESS:}
-    item-inventory: ${ITEM_INVENTORY_CONTRACT_ADDRESS:}
-    escrow: ${ESCROW_CONTRACT_ADDRESS:}
+    purchase-record: ${PURCHASE_RECORD_CONTRACT_ADDRESS:}
   auto-approve:
     enabled: true
     threshold: 500  # 500 CTB 이하는 자동 승인

@@ -1,14 +1,27 @@
 FROM node:18-alpine
 
-RUN apk add --no-cache python3 make g++ libc6-compat
+# Install Python and build tools for native dependencies
+RUN apk add --no-cache python3 make g++
 
+# Set working directory
 WORKDIR /app
 
+# Install Truffle globally
 RUN npm install -g truffle@5.11.5
 
-COPY . .
+# ✅✅✅ 경로를 현재 폴더 기준으로 수정 ✅✅✅
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
 RUN npm install
 
-RUN ls -la node_modules/@openzeppelin/ || echo "OpenZeppelin not installed"
+# ✅✅✅ 경로를 현재 폴더 기준으로 수정 ✅✅✅
+# Copy source code
+COPY . .
 
-CMD ["truffle", "migrate", "--network", "docker"]
+# Expose port for development server
+EXPOSE 3000
+
+# Default command
+CMD ["truffle", "develop"]

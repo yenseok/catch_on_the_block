@@ -30,7 +30,23 @@ public class MarketInventoryServiceImpl implements MarketInventoryService{
 
     return marketInventoryRepository.findByUserIdOrderByPurchasedAtDesc(userId)
       .stream()
-      .map(MarketInventoryResponse::toDto)
+      .map(marketInventory -> {
+        String sellerName = userRepository.findById(marketInventory.getItem().getSellerId())
+          .map(user -> user.getUsername())
+          .orElse("알 수 없음");
+
+        return MarketInventoryResponse.builder()
+          .id(marketInventory.getId())
+          .itemId(marketInventory.getItemId())
+          .itemName(marketInventory.getItem().getName())
+          .itemExplanation(marketInventory.getItem().getExplanation())
+          .modelFileUrl(marketInventory.getItem().getModelFileUrl())
+          .sellerId(marketInventory.getItem().getSellerId())
+          .sellerName(sellerName)
+          .price(marketInventory.getItem().getPrice().longValue())
+          .purchasedAt(marketInventory.getPurchasedAt())
+          .build();
+      })
       .toList();
   }
 
@@ -44,14 +60,14 @@ public class MarketInventoryServiceImpl implements MarketInventoryService{
   @Override
   public Resource downloadGLBFile(Long userId, Long itemId) throws Exception {
     // 권한 체크
-    if (!checkDownloadPermission(userId, itemId)) {
-      throw new IllegalArgumentException("다운로드 권한이 없습니다");
-    }
+//    if (!checkDownloadPermission(userId, itemId)) {
+//      throw new IllegalArgumentException("다운로드 권한이 없습니다");
+//    }
 
     // 아이템 조회
     MarketInventory purchasedItem = marketInventoryRepository
         .findByUserIdAndItemId(userId, itemId)
-        .orElseThrow(() -> new IllegalArgumentException("구매 기록을 찾을 수 없습니다"));
+        .orElseThrow(() -> new IllegalArgumentException("구매 기록을 찾을 수 없습니다") );
 
     String modelFileUrl = purchasedItem.getItem().getModelFileUrl();
 

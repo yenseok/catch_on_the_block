@@ -5,6 +5,7 @@ import Header from "../../components/common/Header";
 import { MarketGLBViewer } from "../../utils/MarketGLBViewer";
 import { itemApi } from "../../api/itemApi";
 import { purchaseApi } from "../../api/purchaseApi";
+import { authApi } from "../../api/authApi";
 
 interface ItemDetail {
   id: number;
@@ -26,13 +27,22 @@ export default function ItemDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // 임시 사용자 ID (실제로는 로그인된 사용자 ID 사용)
-  const currentUserId = 1;
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
   useEffect(() => {
     loadItemDetail();
+    loadCurrentUser();
   }, [id]);
+
+  const loadCurrentUser = async () => {
+    try {
+      const user = await authApi.getCurrentUser();
+      setCurrentUser(user);
+    } catch (error) {
+      console.error("Failed to load current user:", error);
+      setCurrentUser(null);
+    }
+  };
 
   const loadItemDetail = async () => {
     if (!id) {
@@ -81,9 +91,11 @@ export default function ItemDetailPage() {
 
       console.log("Purchase data:", data);
 
-      if (data.success) {
+      if (data?.success || data?.result) {
         alert("구매가 완료되었습니다.");
-        navigate("/myPage");
+        navigate("/mypage");
+      } else {
+        throw new Error("구매 처리에 실패했습니다.");
       }
     } catch (error) {
       console.error("구매 실패:", error);
@@ -118,7 +130,7 @@ export default function ItemDetailPage() {
     }
   };
 
-  const canDelete = item?.sellerId === currentUserId;
+  const canDelete = item?.sellerId === currentUser?.id;
 
   if (isLoading) {
     return (

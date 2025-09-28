@@ -13,13 +13,13 @@ export default function Header({ onGoHome }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUser, setCurrentUser] = useState<any>(null);
 
-  // useEffect(() => {
-  //   const fetchUser = async () => {
-  //     const user = await authApi.getCurrentUser();
-  //     setCurrentUser(user);
-  //   };
-  //   fetchUser();
-  // }, [location.pathname]);
+  useEffect(() => {
+    const fetchUser = async () => {
+      const user = await authApi.getCurrentUser();
+      setCurrentUser(user);
+    };
+    fetchUser();
+  }, [location.pathname]);
 
   const getStatusText = () => {
     switch (location.pathname) {

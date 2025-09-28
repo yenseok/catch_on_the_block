@@ -4,7 +4,7 @@ spring:
       on-profile: prod
 
   web3j:
-    client-address: http://twenty-ganache:8545
+    client-address: http://ganache:8545
 
   datasource:
     url: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul

@@ -16,8 +16,12 @@ const __imageFileBucket = new Map<SlotId, File>();
 // LocalStorage keys for persisting selected images as DataURL (for preview/restoration)
 const LS_KEY_LEFT = 'fusion_image_left';
 const LS_KEY_RIGHT = 'fusion_image_right';
-
 const getLsKeyBySlot = (slot: SlotId) => (slot === 'left' ? LS_KEY_LEFT : LS_KEY_RIGHT);
+
+// SessionStorage keys to ensure both panels explicitly confirmed in *current session*
+const SS_KEY_LEFT_CONF = 'fusion_confirm_left';
+const SS_KEY_RIGHT_CONF = 'fusion_confirm_right';
+const getSsKeyBySlot = (slot: SlotId) => (slot === 'left' ? SS_KEY_LEFT_CONF : SS_KEY_RIGHT_CONF);
 
 const readFileAsDataURL = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -41,7 +45,7 @@ interface FusionInventoryPanelProps {
 }
 
 export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
-  const { specimens, uploadMock, clearSpecimen, setJobId, setFusionStatus, jobId } = useFusionStore();
+  const { specimens, uploadMock, clearSpecimen, setJobId, setFusionStatus, jobId, fusionStatus } = useFusionStore();
   const specimen = specimens[slotId] as ExtendedSpecimen;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -51,6 +55,9 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
   // [FUSION-INTEGRATION-1-START] (component state)
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [isSubmittingPair, setIsSubmittingPair] = useState(false);
+  // 🔹 UI ack for last submission (ephemeral banner)
+  const [submitAck, setSubmitAck] = useState<string | null>(null);
+  const [submittedAt, setSubmittedAt] = useState<number | null>(null);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
   const [lastJobId, setLastJobId] = useState<string | null>(null);
 
@@ -99,11 +106,56 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
     __imageFileBucket.has(slotId) || !!localStorage.getItem(getLsKeyBySlot(slotId));
 
   const canCreate3D = hasThisImage && !isSubmittingPair && !isUploading && !isSavingLocal;
-  // Derived flags for UX (labeling)
-  const bothPanelsReady =
-    specimens.left.status === 'ready' && specimens.right.status === 'ready';
+  // Server submission gating must rely solely on what is actually saved locally
   const bothImagesSavedLocally =
     !!localStorage.getItem(LS_KEY_LEFT) && !!localStorage.getItem(LS_KEY_RIGHT);
+
+  // Both panels must be explicitly confirmed in *this session* (prevents auto-submit from stale localStorage)
+  const bothConfirmedThisSession =
+    !!sessionStorage.getItem(SS_KEY_LEFT_CONF) && !!sessionStorage.getItem(SS_KEY_RIGHT_CONF);
+
+  // Derive button UI from local flags + server job status so both panels reflect the same state
+  const getCreate3DUi = () => {
+    // Local precedence during user action
+    if (isUploading) return { text: 'UPLOADING...', disabled: true };
+    if (isSavingLocal) return { text: 'SAVING...', disabled: true };
+    if (isSubmittingPair) return { text: 'SUBMITTING...', disabled: true };
+
+    // If this slot has been saved locally but job not submitted yet
+    const thisSlotSavedLocally = !!localStorage.getItem(getLsKeyBySlot(slotId));
+    const thisSlotConfirmedThisSession = !!sessionStorage.getItem(getSsKeyBySlot(slotId));
+    if (
+      thisSlotConfirmedThisSession &&
+      thisSlotSavedLocally &&
+      (!bothImagesSavedLocally || !bothConfirmedThisSession) &&
+      !fusionStatus
+    ) {
+      return { text: '저장됨 (LOCAL)', disabled: true };
+    }
+
+    // Global server-driven status (shared across panels)
+    switch (fusionStatus) {
+      case 'PENDING':
+        return { text: '전송 완료', disabled: true };
+      case 'PROCESSING':
+        return { text: '처리중...', disabled: true };
+      case 'WAITING_FOR_KEYPOINTS':
+        return { text: '키포인트 대기중', disabled: true };
+      case 'PROCESSING_FUSION':
+      case 'RUNNING':
+        return { text: '합성중...', disabled: true };
+      case 'COMPLETED':
+        return { text: '완료됨', disabled: true };
+      case 'FAILED':
+        return { text: canCreate3D ? '재시도' : '실패', disabled: !canCreate3D };
+      default:
+        break;
+    }
+
+    // Default (no job yet)
+    return { text: canCreate3D ? '3D 생성하기' : '3D 생성하기', disabled: !canCreate3D };
+  };
+  const { text: create3DText, disabled: create3DDisabled } = getCreate3DUi();
   // [FUSION-INTEGRATION-1-END]
 
   const formatFileSize = (bytes: number): string => {
@@ -184,7 +236,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
     }
   };
 
-  // Trigger local save for this slot; if both exist locally AND both panels are READY, send pair to server
+  // Trigger local save for this slot; if both exist locally, send pair to server
   const handleCreate3D = async () => {
     setUploadError(null);
     setIsSavingLocal(true);      // show & keep SAVING... upon click
@@ -200,17 +252,25 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         const dataUrl = await readFileAsDataURL(file);
         localStorage.setItem(getLsKeyBySlot(slotId), dataUrl);
         setImagePreviewUrl(dataUrl);
+        // Mark this slot as confirmed in the current session (explicit user action on this button)
+        sessionStorage.setItem(getSsKeyBySlot(slotId), '1');
+      } else {
+        // If already present, still set session confirmation
+        sessionStorage.setItem(getSsKeyBySlot(slotId), '1');
       }
 
-      // 2) Check readiness of both panels
-      const bothPanelsReadyNow =
-        specimens.left.status === 'ready' && specimens.right.status === 'ready';
-
-      // 3) If both images exist AND both panels are READY, submit to server
+      // 2) Read locally-saved images (single source of truth for pairing)
       const leftDataUrl = localStorage.getItem(LS_KEY_LEFT);
       const rightDataUrl = localStorage.getItem(LS_KEY_RIGHT);
 
-      if (bothPanelsReadyNow && leftDataUrl && rightDataUrl) {
+      // 3) If both images are saved locally *and* both panels were confirmed this session, submit to server;
+      //    otherwise just acknowledge local save (prevents stale localStorage from auto-submitting).
+      const leftSaved = !!leftDataUrl;
+      const rightSaved = !!rightDataUrl;
+      const leftConfirmed = !!sessionStorage.getItem(SS_KEY_LEFT_CONF);
+      const rightConfirmed = !!sessionStorage.getItem(SS_KEY_RIGHT_CONF);
+
+      if (leftSaved && rightSaved && leftConfirmed && rightConfirmed) {
         // Switch label to SUBMITTING...
         setIsSubmittingPair(true);
         setIsSavingLocal(false);
@@ -221,10 +281,10 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         // Prefer original Files from memory; else reconstruct from DataURL
         const leftFile =
           __imageFileBucket.get('left' as SlotId) ||
-          (await dataURLToFile(leftDataUrl, leftName));
+          (await dataURLToFile(leftDataUrl as string, leftName));
         const rightFile =
           __imageFileBucket.get('right' as SlotId) ||
-          (await dataURLToFile(rightDataUrl, rightName));
+          (await dataURLToFile(rightDataUrl as string, rightName));
 
         // Validate
         if (!(leftFile && rightFile && leftFile.size > 0 && rightFile.size > 0)) {
@@ -252,22 +312,32 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         if (jobId) {
           setJobId(jobId);
           setLastJobId(jobId);
+          // Immediately reflect queued status across both panels until polling updates it
+          setFusionStatus('PENDING' as any);
           console.log('[FusionInventoryPanel] 3D job submitted:', { jobId, statusUrl });
+          // 🔹 Ephemeral UI acknowledgement so users see a clear confirmation
+          setSubmitAck('전송 완료');
+          setSubmittedAt(Date.now());
+          window.setTimeout(() => setSubmitAck(null), 3000);
         } else {
           throw new Error('Invalid response: jobId missing');
         }
 
-        
         // Done
         setIsSubmittingPair(false);
         setIsSavingLocal(false);
       } else {
-        // Only saved locally; keep SAVING... until other side is ready
-        console.log('[FusionInventoryPanel] Saved locally. Waiting for the other image or other panel to be READY.');
+        // Only saved locally; acknowledge immediately for better UX on the first panel
+        console.log('[FusionInventoryPanel] Saved locally. Waiting for the other image and/or other panel confirmation (this session).');
+        setSubmitAck('저장됨 (LOCAL)');
+        setSubmittedAt(Date.now());
+        window.setTimeout(() => setSubmitAck(null), 2000);
+        setIsSavingLocal(false);
       }
     } catch (e: any) {
       console.error('Create 3D error:', e);
       setUploadError(e?.message || 'Create 3D failed');
+      setFusionStatus('FAILED' as any);
       // Reset so the user can retry
       setIsSubmittingPair(false);
       setIsSavingLocal(false);
@@ -334,6 +404,8 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                 setIsSavingLocal(false);
                 localStorage.removeItem(getLsKeyBySlot(slotId));
                 __imageFileBucket.delete(slotId);
+                // clear per-session confirmation for this slot
+                sessionStorage.removeItem(getSsKeyBySlot(slotId));
                 // also clear rigging points in FusionChamber
                 window.dispatchEvent(new CustomEvent('fusion:clear-markers'));
               }}
@@ -346,16 +418,26 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           {/* Create 3D button: enabled when both left/right images are selected */}
           <button
             onClick={handleCreate3D}
-            disabled={!canCreate3D}
+            disabled={create3DDisabled}
             className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
-              canCreate3D
+              !create3DDisabled
                 ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
                 : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
             }`}
             title="이 패널 이미지를 로컬에 저장합니다. 두 이미지가 모두 저장되면 서버로 전송됩니다."
           >
-            {isSubmittingPair ? 'SUBMITTING...' : (isSavingLocal ? 'SAVING...' : '3D 생성하기')}
+            {create3DText}
           </button>
+
+          {/* ephemeral submission ack */}
+          {submitAck && (
+            <span
+              className="ml-auto px-2 py-0.5 text-[10px] leading-4 rounded border border-emerald-400/40 bg-emerald-400/10 text-emerald-200 font-mono"
+              title={submittedAt ? new Date(submittedAt).toLocaleString() : undefined}
+            >
+              {submitAck}
+            </span>
+          )}
         </div>
 
         <input
@@ -452,14 +534,19 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                   : isSavingLocal
                   ? 'SAVING (LOCAL)'
                   : specimen.status === 'ready'
-                  ? ((specimens.left.status === 'ready' && specimens.right.status === 'ready' &&
-                      !!localStorage.getItem(LS_KEY_LEFT) && !!localStorage.getItem(LS_KEY_RIGHT))
-                      ? 'READY (BOTH SAVED LOCALLY • PANELS READY)'
+                  ? ((specimens.left.status === 'ready' &&
+                      specimens.right.status === 'ready' &&
+                      !!localStorage.getItem(LS_KEY_LEFT) &&
+                      !!localStorage.getItem(LS_KEY_RIGHT) &&
+                      !!sessionStorage.getItem(SS_KEY_LEFT_CONF) &&
+                      !!sessionStorage.getItem(SS_KEY_RIGHT_CONF))
+                      ? 'READY (BOTH SAVED LOCALLY • PANELS CONFIRMED)'
                       : 'READY')
                   : 'EMPTY'}
               </div>
             </div>
           </div>
+          {/* Server status readout removed */}
           {uploadError && (
             <div className="mt-2 text-red-400 text-xs font-mono break-words">
               ERROR: {uploadError}

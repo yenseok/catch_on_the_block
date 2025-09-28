@@ -28,8 +28,7 @@ export default function Signup() {
       const result = await authApi.signup(
         formData.username,
         formData.email,
-        formData.password,
-        "" // walletAddress는 빈 문자열로 전송
+        formData.password
       );
 
       if (result.success) {
@@ -48,7 +47,7 @@ export default function Signup() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
@@ -79,7 +78,10 @@ export default function Signup() {
         <div className="absolute right-1/4 top-0 w-px h-full bg-gradient-to-b from-transparent via-emerald-400/20 to-transparent"></div>
       </div>
 
-      <div className="flex items-center justify-center min-h-[calc(100vh-108px)]" style={{ paddingTop: "108px" }}>
+      <div
+        className="flex items-center justify-center min-h-[calc(100vh-108px)]"
+        style={{ paddingTop: "108px" }}
+      >
         {/* 회원가입 폼 */}
         <motion.div
           className="relative z-10 w-full max-w-md"
@@ -202,7 +204,11 @@ export default function Signup() {
                     <motion.div
                       className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full"
                       animate={{ rotate: 360 }}
-                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                      transition={{
+                        duration: 1,
+                        repeat: Infinity,
+                        ease: "linear",
+                      }}
                     />
                     <span>REGISTERING...</span>
                   </div>
@@ -211,9 +217,7 @@ export default function Signup() {
                 )}
 
                 {/* 버튼 글로우 효과 */}
-                <motion.div
-                  className="absolute inset-0 bg-cyan-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                />
+                <motion.div className="absolute inset-0 bg-cyan-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
               </motion.button>
 
               {/* 로그인 페이지로 이동 */}
@@ -226,9 +230,7 @@ export default function Signup() {
                   whileTap={{ scale: 0.98 }}
                 >
                   BACK TO LOGIN
-                  <motion.div
-                    className="absolute inset-0 bg-emerald-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  />
+                  <motion.div className="absolute inset-0 bg-emerald-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 </motion.button>
               </div>
             </form>
@@ -263,8 +265,8 @@ export default function Signup() {
               boxShadow: [
                 "0 0 0 0 rgba(34, 211, 238, 0.2)",
                 "0 0 0 10px rgba(34, 211, 238, 0)",
-                "0 0 0 0 rgba(34, 211, 238, 0)"
-              ]
+                "0 0 0 0 rgba(34, 211, 238, 0)",
+              ],
             }}
             transition={{ duration: 2, repeat: Infinity }}
           />

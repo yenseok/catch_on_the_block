@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useParams, useNavigate } from "react-router-dom";
 import Header from "../../components/common/Header";
-import { GLBViewer } from "../../utils/GLBViewer";
+import { MarketGLBViewer } from "../../utils/MarketGLBViewer";
 import { itemApi } from "../../api/itemApi";
+import { purchaseApi } from "../../api/purchaseApi";
 
 interface ItemDetail {
   id: number;
@@ -69,6 +70,24 @@ export default function ItemDetailPage() {
       setError("Failed to load item details");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handlePurchase = async () => {
+    if (!item) return;
+
+    try {
+      const data = await purchaseApi.purchaseItem(item.id);
+
+      console.log("Purchase data:", data);
+
+      if (data.success) {
+        alert("구매가 완료되었습니다.");
+        navigate("/myPage");
+      }
+    } catch (error) {
+      console.error("구매 실패:", error);
+      alert("구매에 실패했습니다.");
     }
   };
 
@@ -181,7 +200,7 @@ export default function ItemDetailPage() {
               transition={{ duration: 0.8, delay: 0.2 }}
             >
               <div className="aspect-square bg-slate-900/60 rounded-lg overflow-hidden">
-                <GLBViewer
+                <MarketGLBViewer
                   glbUrl={item.modelFileUrl || ""}
                   width="100%"
                   height="100%"
@@ -269,6 +288,7 @@ export default function ItemDetailPage() {
 
                   {item.available && (
                     <motion.button
+                      onClick={handlePurchase}
                       className="flex-1 py-3 bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg text-emerald-400 font-mono text-sm transition-all duration-300"
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}

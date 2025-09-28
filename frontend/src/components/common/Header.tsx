@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { getCurrentUser, mockLogout } from "../../utils/mockAuth";
+import { authApi } from "../../api/authApi";
 
 interface HeaderProps {
   onGoHome?: () => void;
@@ -14,8 +14,11 @@ export default function Header({ onGoHome }: HeaderProps) {
   const [currentUser, setCurrentUser] = useState<any>(null);
 
   useEffect(() => {
-    const user = getCurrentUser();
-    setCurrentUser(user);
+    const fetchUser = async () => {
+      const user = await authApi.getCurrentUser();
+      setCurrentUser(user);
+    };
+    fetchUser();
   }, [location.pathname]);
 
   const getStatusText = () => {
@@ -169,10 +172,14 @@ export default function Header({ onGoHome }: HeaderProps) {
 
             {/* 로그아웃 버튼 */}
             <motion.button
-              onClick={() => {
-                mockLogout();
-                setCurrentUser(null);
-                navigate("/login");
+              onClick={async () => {
+                try {
+                  await authApi.logout();
+                  setCurrentUser(null);
+                  navigate("/login");
+                } catch (error) {
+                  console.error("Logout failed:", error);
+                }
               }}
               className="absolute top-2 right-2 text-red-400/60 hover:text-red-400 transition-colors text-xs"
               whileHover={{ scale: 1.1 }}

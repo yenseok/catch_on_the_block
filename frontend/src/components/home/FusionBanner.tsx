@@ -3,43 +3,46 @@ import { motion } from "framer-motion";
 import { GLBViewer } from "../../utils/GLBViewer";
 
 const animalModels = [
-  { name: "CAT", glbPath: "/assets/cat.glb", color: "purple" },
-  { name: "DRAGON", glbPath: "/assets/dragon.glb", color: "orange" },
-  { name: "PHOENIX", glbPath: "/assets/phoenix.glb", color: "cyan" },
   { name: "CAMEL", glbPath: "/assets/camel.glb", color: "blue" },
-  { name: "HORSE", glbPath: "/assets/horse.glb", color: "pink" },
+  { name: "RTA", glbPath: "/assets/RTA.glb", color: "green" },
 ];
 
 export default function FusionBanner() {
-  const [fusionStep, setFusionStep] = useState<"select" | "fusing" | "colliding" | "result">("select");
+  const [fusionStep, setFusionStep] = useState<
+    "select" | "fusing" | "colliding" | "result"
+  >("select");
   const [selectedAnimals, setSelectedAnimals] = useState<number[]>([]);
   const [fusionProgress, setFusionProgress] = useState(0);
 
   // 자동 퓨전 애니메이션
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (fusionStep === "select" && selectedAnimals.length < 2) {
-        const randomIndex = Math.floor(Math.random() * animalModels.length);
-        if (!selectedAnimals.includes(randomIndex)) {
-          setSelectedAnimals([...selectedAnimals, randomIndex]);
-        }
-      } else if (fusionStep === "select" && selectedAnimals.length === 2) {
-        setFusionStep("fusing");
-        setFusionProgress(0);
-      } else if (fusionStep === "fusing" && fusionProgress < 100) {
-        setFusionProgress(prev => Math.min(prev + 5, 100));
-      } else if (fusionStep === "fusing" && fusionProgress === 100) {
-        setFusionStep("colliding");
-      } else if (fusionStep === "colliding") {
-        setFusionStep("result");
-      } else if (fusionStep === "result") {
-        setTimeout(() => {
-          setFusionStep("select");
-          setSelectedAnimals([]);
+    const interval = setInterval(
+      () => {
+        if (fusionStep === "select" && selectedAnimals.length === 0) {
+          // 왼쪽에 CAMEL (index 0) 고정
+          setSelectedAnimals([0]);
+        } else if (fusionStep === "select" && selectedAnimals.length === 1) {
+          // 오른쪽에 RTA (index 1) 추가
+          setSelectedAnimals([0, 1]);
+        } else if (fusionStep === "select" && selectedAnimals.length === 2) {
+          setFusionStep("fusing");
           setFusionProgress(0);
-        }, 4000);
-      }
-    }, fusionStep === "fusing" ? 100 : 1000);
+        } else if (fusionStep === "fusing" && fusionProgress < 100) {
+          setFusionProgress((prev) => Math.min(prev + 5, 100));
+        } else if (fusionStep === "fusing" && fusionProgress === 100) {
+          setFusionStep("colliding");
+        } else if (fusionStep === "colliding") {
+          setFusionStep("result");
+        } else if (fusionStep === "result") {
+          setTimeout(() => {
+            setFusionStep("select");
+            setSelectedAnimals([]);
+            setFusionProgress(0);
+          }, 4000);
+        }
+      },
+      fusionStep === "fusing" ? 100 : 1000
+    );
 
     return () => clearInterval(interval);
   }, [fusionStep, selectedAnimals, fusionProgress]);
@@ -50,12 +53,16 @@ export default function FusionBanner() {
       <motion.div
         className="absolute inset-4 pointer-events-none border border-emerald-400/30 rounded-lg"
         animate={{
-          borderColor: ["rgba(34, 197, 94, 0.3)", "rgba(34, 197, 94, 0.8)", "rgba(34, 197, 94, 0.3)"],
+          borderColor: [
+            "rgba(34, 197, 94, 0.3)",
+            "rgba(34, 197, 94, 0.8)",
+            "rgba(34, 197, 94, 0.3)",
+          ],
           boxShadow: [
             "0 0 0px rgba(34, 197, 94, 0)",
             "0 0 20px rgba(34, 197, 94, 0.5)",
-            "0 0 0px rgba(34, 197, 94, 0)"
-          ]
+            "0 0 0px rgba(34, 197, 94, 0)",
+          ],
         }}
         transition={{ duration: 2, repeat: Infinity }}
       />
@@ -105,9 +112,11 @@ export default function FusionBanner() {
         <div className="flex items-center space-x-8 w-full max-w-4xl px-16">
           {/* 왼쪽 동물 */}
           <motion.div
-            className="w-48 h-48 relative"
+            className="w-80 h-80 relative"
+            style={{ marginTop: "170px" }}
             animate={{
-              x: fusionStep === "colliding" || fusionStep === "result" ? 350 : 0,
+              x:
+                fusionStep === "colliding" || fusionStep === "result" ? 350 : 0,
             }}
             transition={{ duration: 0.4, ease: "easeInOut" }}
           >
@@ -116,13 +125,23 @@ export default function FusionBanner() {
               animate={{
                 scale: fusionStep === "result" ? 0 : 1,
                 z: fusionStep === "result" ? -500 : 0,
-                opacity: fusionStep === "colliding" || fusionStep === "result" ? 0 : 1,
+                opacity:
+                  fusionStep === "colliding" || fusionStep === "result" ? 0 : 1,
               }}
-              transition={{ duration: 0.1, ease: "easeInOut", delay: fusionStep === "colliding" ? 0.3 : 0 }}
+              transition={{
+                duration: 0.1,
+                ease: "easeInOut",
+                delay: fusionStep === "colliding" ? 0.3 : 0,
+              }}
             >
               {selectedAnimals[0] !== undefined && (
                 <div className="w-full h-full flex flex-col items-center justify-center relative">
-                  <GLBViewer glbUrl={animalModels[selectedAnimals[0]].glbPath} width="100%" height="100%" autoRotate={true} />
+                  <GLBViewer
+                    glbUrl={animalModels[selectedAnimals[0]].glbPath}
+                    width="100%"
+                    height="100%"
+                    autoRotate={true}
+                  />
                 </div>
               )}
             </motion.div>
@@ -145,8 +164,8 @@ export default function FusionBanner() {
                     className="absolute w-2 h-2 bg-emerald-400 rounded-full"
                     initial={{ x: 0, y: 0, opacity: 0 }}
                     animate={{
-                      x: Math.cos(i * 18 * Math.PI / 180) * 150,
-                      y: Math.sin(i * 18 * Math.PI / 180) * 150,
+                      x: Math.cos((i * 18 * Math.PI) / 180) * 150,
+                      y: Math.sin((i * 18 * Math.PI) / 180) * 150,
                       opacity: [0, 1, 0],
                     }}
                     transition={{ duration: 0.8, delay: 0.4 }}
@@ -162,31 +181,52 @@ export default function FusionBanner() {
             {/* 결과물 중앙 출현 */}
             {fusionStep === "result" && (
               <motion.div
-                className="absolute w-64 h-64"
+                className="absolute w-80 h-80"
+                style={{
+                  left: "50%",
+                  top: "5%",
+                  transform: "translate(-50%, -50%)",
+                  marginBottom: "150px",
+                }}
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.4, ease: "easeOut" }}
               >
-                <GLBViewer glbUrl="/assets/bike.glb" width="100%" height="100%" autoRotate={true} />
+                <GLBViewer
+                  glbUrl="/assets/camel_RTA_mix.glb"
+                  width="100%"
+                  height="100%"
+                  autoRotate={true}
+                />
               </motion.div>
             )}
           </div>
 
           {/* 오른쪽 동물 */}
           <motion.div
-            className="w-48 h-48 relative"
+            className="w-80 h-80 relative"
+            style={{ marginTop: "100px" }}
             animate={{
-              x: fusionStep === "colliding" || fusionStep === "result" ? -350 : 0,
-              opacity: fusionStep === "select" && selectedAnimals.length < 2 ? 0.3 : 1,
+              x:
+                fusionStep === "colliding" || fusionStep === "result"
+                  ? -350
+                  : 0,
+              opacity:
+                fusionStep === "select" && selectedAnimals.length < 2 ? 0.3 : 1,
             }}
             transition={{ duration: 0.4, ease: "easeInOut" }}
           >
             <motion.div
               className="w-full h-full"
               animate={{
-                opacity: fusionStep === "colliding" || fusionStep === "result" ? 0 : 1,
+                opacity:
+                  fusionStep === "colliding" || fusionStep === "result" ? 0 : 1,
               }}
-              transition={{ duration: 0.1, ease: "easeInOut", delay: fusionStep === "colliding" ? 0.3 : 0 }}
+              transition={{
+                duration: 0.1,
+                ease: "easeInOut",
+                delay: fusionStep === "colliding" ? 0.3 : 0,
+              }}
             >
               {selectedAnimals[1] !== undefined && (
                 <div className="w-full h-full flex flex-col items-center justify-center relative">
@@ -207,8 +247,12 @@ export default function FusionBanner() {
       {fusionStep === "fusing" && (
         <div className="absolute bottom-8 left-8 right-8">
           <div className="mb-2 flex justify-between items-center">
-            <span className="text-emerald-400 font-mono text-sm">FUSION PROGRESS</span>
-            <span className="text-emerald-400 font-mono text-sm">{fusionProgress}%</span>
+            <span className="text-emerald-400 font-mono text-sm">
+              FUSION PROGRESS
+            </span>
+            <span className="text-emerald-400 font-mono text-sm">
+              {fusionProgress}%
+            </span>
           </div>
           <div className="w-full bg-slate-700 rounded-full h-3 overflow-hidden">
             <motion.div
@@ -223,7 +267,8 @@ export default function FusionBanner() {
       <motion.div
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: "linear-gradient(to bottom, transparent 0%, rgba(34, 197, 94, 0.3) 50%, transparent 100%)",
+          background:
+            "linear-gradient(to bottom, transparent 0%, rgba(34, 197, 94, 0.3) 50%, transparent 100%)",
           height: "2px",
         }}
         animate={{ y: [0, 318, 0] }}

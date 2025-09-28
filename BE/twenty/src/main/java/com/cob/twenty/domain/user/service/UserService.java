@@ -63,4 +63,12 @@ public class UserService {
         log.info("사용자 로그인: username={}", user.getUsername());
         return UserResponse.fromEntity(user);
     }
+
+    @Transactional(readOnly = true)
+    public UserResponse getUserById(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다"));
+
+        return UserResponse.fromEntity(user);
+    }
 }

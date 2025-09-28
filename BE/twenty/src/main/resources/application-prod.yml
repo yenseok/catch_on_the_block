@@ -4,7 +4,7 @@ spring:
       on-profile: prod
 
   web3j:
-    client-address: http://twenty-ganache:8545
+    client-address: http://ganache:8545
 
   datasource:
     url: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
@@ -22,13 +22,36 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
     defer-datasource-initialization: false
 
+  # 멀티파트 설정은 spring.servlet.multipart 아래에만 둡니다.
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+  # 비동기 요청 타임아웃
+  mvc:
+    async:
+      request-timeout: 600s
+
+server:
+  connection-timeout: 120s
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+        same-site: None
+
 upload:
   dir: /app/uploads/
 
 custom:
   service:
-    url: "https://j13a208t.p.ssafy.io"
+    url: "https://j13a208.p.ssafy.io"
 
+app:
+  fastapi:
+    base-url: https://kg2224-genesis-lab.hf.space
 
 storage:
   root: ${STORAGE_ROOT:/app/storage}
@@ -43,7 +66,6 @@ file:
     path: ${FILE_OUTPUT_PATH:/app/storage/output}
   temp:
     path: ${FILE_TEMP_PATH:/app/storage/temp}
-
 
 logging:
   level:

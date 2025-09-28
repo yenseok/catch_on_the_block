@@ -22,6 +22,20 @@ public class UserController {
 
     private final UserService userService;
 
+  @GetMapping("/me")
+  public ResponseEntity<ApiResponse<UserResponse>>
+  getCurrentUser(HttpSession session) {
+    Long userId = (Long) session.getAttribute("userId");
+    if (userId == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(ApiResponse.error("로그인이 필요합니다."));
+    }
+
+    UserResponse user = userService.getUserById(userId);
+    return ResponseEntity.ok(ApiResponse.success("사용자 정보", user));
+  }
+
+
     /** 회원가입 */
     @PostMapping("/signin")
     public ResponseEntity<ApiResponse<UserResponse>> signin(@Valid @RequestBody UserSigninRequest request) {

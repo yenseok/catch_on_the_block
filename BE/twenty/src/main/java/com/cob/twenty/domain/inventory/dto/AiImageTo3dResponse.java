@@ -10,6 +10,5 @@ import lombok.AllArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AiImageTo3dResponse {
-    private String glb1Base64;      // 변환된 3D GLB1 Base64
-    private String glb2Base64;      // 변환된 3D GLB2 Base64
+    private String glbBase64;      // 변환된 3D GLB Base64 (단일 GLB)
 }

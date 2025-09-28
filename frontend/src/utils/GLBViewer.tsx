@@ -73,24 +73,30 @@ const GLBModel: React.FC<GLBModelProps> = ({ glbUrl, autoRotate = false }) => {
     null
   );
 
-  // console.log("GLBModel - scene loaded:", scene);
-
   // Apply normalization when scene loads
   useEffect(() => {
     if (scene && !normalizedScene) {
-      // console.log("GLBModel - Applying normalization...");
       try {
-        // Clone the scene to avoid modifying the original
         const clonedScene = scene.clone();
-        normalizeGLB(clonedScene, {
-          targetFootprint: 1.08,
-          preferHeight: false,
-        });
+
+        // 간단한 정규화만 수행
+        const box = new THREE.Box3().setFromObject(clonedScene);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        // 크기 정규화 (가장 큰 축을 1.0으로)
+        const maxSize = Math.max(size.x, size.y, size.z);
+        if (maxSize > 0) {
+          const scale = 1.0 / maxSize;
+          clonedScene.scale.setScalar(scale);
+        }
+
+        // 중심 이동 (바닥에 맞추기)
+        clonedScene.position.set(-center.x, -box.min.y, -center.z);
+
         setNormalizedScene(clonedScene);
-        // console.log("GLBModel - Normalization complete");
       } catch (error) {
-        console.error("GLBModel - Normalization failed:", error);
-        // Fallback to original scene if normalization fails
+        console.error("Simple normalization failed:", error);
         setNormalizedScene(scene);
       }
     }

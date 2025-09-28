@@ -5,7 +5,7 @@ import type { AxiosInstance } from "axios";
 const createApiClient = (): AxiosInstance => {
   const client = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || "", // 프록시 사용 시 빈 문자열
-    timeout: 30000, // 30초 타임아웃
+    timeout: 300000, // 300초 타임아웃
     withCredentials: true,
     headers: {
       "Content-Type": "application/json",

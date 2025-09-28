@@ -35,12 +35,22 @@ interface FusionStore {
   updateMarker: (slotId: SlotId, marker: JointMarker) => void;
   removeMarker: (slotId: SlotId, markerId: string) => void;
 
+  // === Fusion API 상태 ===
+  jobId?: string;
+  setJobId: (jobId: string) => void;
+  clearJobId: () => void;
+
   // === 조합 결과 모달 상태/액션 ===
   resultModalOpen: boolean;
   resultPayload?: FusionResult;
   openResultModal: (payload: FusionResult) => void;
   closeResultModal: () => void;
   saveResult: () => void; // 하단 “저장하기” 버튼 핸들러
+
+  fusionStatus?: string;
+  setFusionStatus: (status: string) => void;
+  setResult: (result: FusionResult) => void;
+  clearResult: () => void;
 }
 
 export const useFusionStore = create<FusionStore>((set, get) => ({
@@ -175,6 +185,11 @@ export const useFusionStore = create<FusionStore>((set, get) => ({
     });
   },
 
+  // === Fusion API 상태/액션 구현 ===
+  jobId: undefined,
+  setJobId: (jobId: string) => set({ jobId }),
+  clearJobId: () => set({ jobId: undefined }),
+
   // === 결과 모달 상태/액션 구현 ===
   resultModalOpen: false,
   resultPayload: undefined,
@@ -197,5 +212,10 @@ export const useFusionStore = create<FusionStore>((set, get) => ({
     document.body.appendChild(a);
     a.click();
     a.remove();
-  }
+  },
+
+  fusionStatus: undefined,
+  setFusionStatus: (fusionStatus: string) => set({ fusionStatus }),
+  setResult: (result: FusionResult) => set({ resultPayload: result }),
+  clearResult: () => set({ resultPayload: undefined }),
 }));

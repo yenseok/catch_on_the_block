@@ -16,6 +16,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  app:
+    build: .
+    env_file:
+      - .env
 
   # ganache-local:
   #   image: trufflesuite/ganache:latest

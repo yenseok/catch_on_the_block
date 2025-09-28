@@ -29,7 +29,6 @@ import com.cob.twenty.common.animal.repository.UserAnimalRepository;
 import com.cob.twenty.domain.fusion.dto.FusionJobRequest;
 import com.cob.twenty.domain.inventory.dto.AiFusionResponse;
 import com.cob.twenty.domain.inventory.dto.AiGlbFusionRequest;
-import com.cob.twenty.domain.inventory.dto.AiKeypointFusionRequest;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;

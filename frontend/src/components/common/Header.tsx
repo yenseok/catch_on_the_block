@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { authApi } from "../../api/authApi";
+import { checkAuthAndNavigate } from "../../utils/authUtils";
 
 interface HeaderProps {
   onGoHome?: () => void;
@@ -13,24 +14,24 @@ export default function Header({ onGoHome }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentUser, setCurrentUser] = useState<any>(null);
 
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const user = await authApi.getCurrentUser();
-        setCurrentUser(user);
-      } catch (error) {
-        // 로그인되지 않은 상태이므로 null로 설정
-        setCurrentUser(null);
-      }
-    };
+  // useEffect(() => {
+  //   const fetchUser = async () => {
+  //     try {
+  //       const user = await authApi.getCurrentUser();
+  //       setCurrentUser(user);
+  //     } catch (error) {
+  //       // 로그인되지 않은 상태이므로 null로 설정
+  //       setCurrentUser(null);
+  //     }
+  //   };
 
-    // 로그인/회원가입 페이지가 아닐 때만 사용자 정보를 가져옴
-    if (location.pathname !== '/login' && location.pathname !== '/register') {
-      fetchUser();
-    } else {
-      setCurrentUser(null);
-    }
-  }, [location.pathname]);
+  //   // 로그인/회원가입 페이지가 아닐 때만 사용자 정보를 가져옴
+  //   if (location.pathname !== '/login' && location.pathname !== '/register') {
+  //     fetchUser();
+  //   } else {
+  //     setCurrentUser(null);
+  //   }
+  // }, [location.pathname]);
 
   const getStatusText = () => {
     switch (location.pathname) {
@@ -134,7 +135,7 @@ export default function Header({ onGoHome }: HeaderProps) {
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => navigate("/fusion")}
+              onClick={() => checkAuthAndNavigate(navigate, "/fusion")}
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
@@ -146,7 +147,7 @@ export default function Header({ onGoHome }: HeaderProps) {
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => navigate("/mypage")}
+              onClick={() => checkAuthAndNavigate(navigate, "/mypage")}
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">

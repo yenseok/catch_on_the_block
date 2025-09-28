@@ -216,6 +216,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           throw new Error('Invalid response: jobId missing');
         }
 
+        
         // Done
         setIsSubmittingPair(false);
         setIsSavingLocal(false);

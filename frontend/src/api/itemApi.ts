@@ -13,7 +13,7 @@ export const itemApi = {
   // 상품 등록
   registerItem: async (formData: FormData) => {
     try {
-      const response = await apiClient.post("/api/market/item", formData, {
+      const response = await apiClient.post("/market/item", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
@@ -28,7 +28,7 @@ export const itemApi = {
   // 상품 목록 조회
   getAllItem: async (sortBy: "latest" | "sales" = "latest") => {
     try {
-      const response = await apiClient.get(`/api/market/item?sortBy=${sortBy}`);
+      const response = await apiClient.get(`/market/item?sortBy=${sortBy}`);
 
       return response.data;
     } catch (error) {
@@ -39,7 +39,7 @@ export const itemApi = {
   // 상품 상세 조회
   getItemById: async (id: number) => {
     try {
-      const response = await apiClient.get(`/api/market/item/${id}`);
+      const response = await apiClient.get(`/market/item/${id}`);
 
       return response.data;
     } catch (error) {
@@ -50,7 +50,7 @@ export const itemApi = {
   // 상품 삭제
   deleteItem: async (id: number) => {
     try {
-      const response = await apiClient.patch(`/api/market/item/${id}/delete`);
+      const response = await apiClient.patch(`/market/item/${id}/delete`);
 
       return response.data;
     } catch (error) {

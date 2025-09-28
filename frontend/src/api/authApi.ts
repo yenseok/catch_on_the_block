@@ -17,10 +17,10 @@ export interface ApiResponse<T> {
 }
 
 const PATH = {
-  login:  "/api/users/login",
-  logout: "/api/users/logout",
-  signup: "/api/users/signin",   // 서버가 signin 으로 구현됨
-  me:     "/api/users/me",
+  login:  "/users/login",
+  logout: "/users/logout",
+  signup: "/users/signin",   // 서버가 signin 으로 구현됨
+  me:     "/users/me",
 };
 
 // 공통 에러 메시지 추출기

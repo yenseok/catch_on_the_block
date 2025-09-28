@@ -15,10 +15,21 @@ export default function Header({ onGoHome }: HeaderProps) {
 
   useEffect(() => {
     const fetchUser = async () => {
-      const user = await authApi.getCurrentUser();
-      setCurrentUser(user);
+      try {
+        const user = await authApi.getCurrentUser();
+        setCurrentUser(user);
+      } catch (error) {
+        // 로그인되지 않은 상태이므로 null로 설정
+        setCurrentUser(null);
+      }
     };
-    fetchUser();
+
+    // 로그인/회원가입 페이지가 아닐 때만 사용자 정보를 가져옴
+    if (location.pathname !== '/login' && location.pathname !== '/register') {
+      fetchUser();
+    } else {
+      setCurrentUser(null);
+    }
   }, [location.pathname]);
 
   const getStatusText = () => {

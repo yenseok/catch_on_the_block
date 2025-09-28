@@ -15,7 +15,9 @@ import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.stereotype.Service;
@@ -217,7 +219,7 @@ public class FusionWorkerService {
             })
             .contentType(MediaType.IMAGE_PNG);
 
-        MultiValueMap<String, Object> multipart = builder.build();
+        MultiValueMap<String, HttpEntity<?>> multipart = builder.build();
 
         return withTimeoutAndRetry(
             fastapiWebClient.post()

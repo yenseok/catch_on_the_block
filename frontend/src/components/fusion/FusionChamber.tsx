@@ -73,13 +73,66 @@ export const FusionChamber: React.FC = () => {
     const idx = markers.length;
     return KEYPOINTS_GUIDE[idx] ?? null;
   }, [markers.length]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowGuide(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Create a camera-facing number label (gradient emerald style)
+  const createNumberSprite = (num: number) => {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    // background transparent
+    ctx.clearRect(0, 0, size, size);
+    // ==== Layer 1: base radial gradient (darker bottom-right) ====
+    const base = ctx.createRadialGradient(size*0.35, size*0.35, size*0.05, size*0.55, size*0.55, size*0.48);
+    base.addColorStop(0, '#3ee6b0');   // lighter emerald
+    base.addColorStop(1, '#064e3b');   // deep emerald
+    ctx.beginPath();
+    ctx.arc(size/2, size/2, size*0.46, 0, Math.PI*2);
+    ctx.fillStyle = base;
+    ctx.fill();
+
+    // ==== Layer 2: inner shadow ring ====
+    const ring = ctx.createRadialGradient(size/2, size/2, size*0.2, size/2, size/2, size*0.46);
+    ring.addColorStop(0, 'rgba(0,0,0,0)');
+    ring.addColorStop(1, 'rgba(0,0,0,0.25)');
+    ctx.beginPath();
+    ctx.arc(size/2, size/2, size*0.46, 0, Math.PI*2);
+    ctx.fillStyle = ring;
+    ctx.fill();
+
+    // ==== Layer 3: specular highlight (top-left) ====
+    const highlight = ctx.createRadialGradient(size*0.38, size*0.34, 0, size*0.38, size*0.34, size*0.18);
+    highlight.addColorStop(0, 'rgba(255,255,255,0.9)');
+    highlight.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.arc(size*0.38, size*0.34, size*0.18, 0, Math.PI*2);
+    ctx.fillStyle = highlight;
+    ctx.fill();
+
+    // ==== Layer 5: number ====
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.floor(size*0.48)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 5;
+    ctx.fillText(String(num), size/2, size/2);
+    ctx.shadowBlur = 0;
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+    const spriteMat = new THREE.SpriteMaterial({
+      map: texture,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.scale.set(0.11, 0.11, 0.11); // world units
+    sprite.renderOrder = 10001;
+    return sprite;
+  };
+
   const loadedModelsRef = useRef<Map<string, THREE.Object3D>>(new Map());
   const markerObjectsRef = useRef<Map<string, THREE.Mesh>>(new Map());
   const markerSeqRef = useRef(0);
@@ -442,6 +495,9 @@ export const FusionChamber: React.FC = () => {
     renderer.domElement.addEventListener('pointerdown', handleCanvasPointerDown.current);
     renderer.domElement.addEventListener('pointerup', handleCanvasPointerUp.current);
     renderer.domElement.addEventListener('pointerleave', handleCanvasPointerUp.current);
+    // mouse fallback (some environments don't dispatch pointer events reliably)
+    renderer.domElement.addEventListener('mousedown', handleCanvasPointerDown.current as any);
+    renderer.domElement.addEventListener('mouseup', handleCanvasPointerUp.current as any);
 
     initializedRef.current = true;
 
@@ -605,11 +661,11 @@ export const FusionChamber: React.FC = () => {
 
   // Create marker
   const createMarkerGeometry = useCallback(() => {
-    const geometry = new THREE.SphereGeometry(0.025, 16, 16);
+    const geometry = new THREE.SphereGeometry(0.018, 20, 20);
     const material = new THREE.MeshBasicMaterial({
-      color: 0xff4444,
+      color: 0xff4444, // Red for better visibility
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.95,
       depthTest: false,
       depthWrite: false,
     });
@@ -627,6 +683,11 @@ export const FusionChamber: React.FC = () => {
 
   // Add marker
   const addMarker = useCallback((position: THREE.Vector3, normal?: THREE.Vector3) => {
+    // Limit to guide length
+    if (markers.length >= KEYPOINTS_GUIDE.length) {
+      console.warn('[FusionChamber] Maximum keypoints reached.');
+      return;
+    }
     if (!sceneRef.current) return;
 
     const markerId = (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
@@ -640,6 +701,17 @@ export const FusionChamber: React.FC = () => {
     markerMesh.userData = { markerId, type: 'marker', base: position.clone(), normal: normal?.clone(), depth: 0 };
     markerMesh.frustumCulled = false;
     markerMesh.renderOrder = 10000;
+
+    // Number label (use guide id if available, else running index)
+    const idx = markers.length; // current index before pushing
+    const nextDef = KEYPOINTS_GUIDE[idx];
+    const displayNum = nextDef ? nextDef.id : (idx + 1);
+    const numSprite = createNumberSprite(displayNum);
+    // keep the label centered on the sphere
+    numSprite.position.set(0, 0, 0.001); // slight offset to avoid z-fighting
+    markerMesh.add(numSprite);
+    // mark for cleanup
+    (markerMesh as any).userData.numberSprite = numSprite;
 
     sceneRef.current.add(markerMesh);
     markerObjectsRef.current.set(markerId, markerMesh);
@@ -718,6 +790,21 @@ export const FusionChamber: React.FC = () => {
     return;
   }, []);
 
+  // Helper to update the number on an existing marker sprite
+  const updateMarkerNumberSprite = useCallback((mesh: THREE.Mesh, num: number) => {
+    const old = (mesh as any).userData?.numberSprite as THREE.Sprite | undefined;
+    if (old) {
+      const mat = old.material as THREE.SpriteMaterial;
+      if (mat.map) mat.map.dispose?.();
+      mat.dispose?.();
+      mesh.remove(old);
+    }
+    const sprite = createNumberSprite(num);
+    sprite.position.set(0, 0, 0.001);
+    mesh.add(sprite);
+    (mesh as any).userData.numberSprite = sprite;
+  }, []);
+
   // Remove marker
   const removeMarker = useCallback((markerId: string) => {
     const markerMesh = markerObjectsRef.current.get(markerId);
@@ -726,7 +813,26 @@ export const FusionChamber: React.FC = () => {
       markerObjectsRef.current.delete(markerId);
     }
 
-    setMarkers(prev => prev.filter(m => m.id !== markerId));
+    // dispose sprite resources if present
+    const sprite: THREE.Sprite | undefined = (markerMesh as any)?.userData?.numberSprite;
+    if (sprite) {
+      const smat = sprite.material as THREE.SpriteMaterial;
+      if (smat.map) smat.map.dispose?.();
+      smat.dispose?.();
+    }
+
+    // update last marker pointer to the most recent remaining marker
+    lastMarkerIdRef.current = null;
+    if (markerObjectsRef.current.size > 0) {
+      // find the last marker in the current React state order (will update in the setState callback below)
+      // We will set it in the setMarkers callback.
+    }
+
+    setMarkers(prev => {
+      const next = prev.filter(m => m.id !== markerId);
+      lastMarkerIdRef.current = next.length ? next[next.length - 1].id : null;
+      return next;
+    });
 
     if (selectedMarker === markerId) {
       setSelectedMarker(null);
@@ -742,6 +848,37 @@ export const FusionChamber: React.FC = () => {
       setDepthValue(0);
     }
   }, [selectedMarker]);
+
+  useEffect(() => {
+    // Renumber all marker sprites to follow the guide order
+    markers.forEach((m, i) => {
+      const mesh = markerObjectsRef.current.get(m.id);
+      if (mesh) {
+        const def = KEYPOINTS_GUIDE[i];
+        const num = def ? def.id : (i + 1);
+        updateMarkerNumberSprite(mesh, num);
+      }
+    });
+  }, [markers, updateMarkerNumberSprite]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // If we have markers, delete the most recently added one; otherwise, close the guide.
+        if (lastMarkerIdRef.current) {
+          const id = lastMarkerIdRef.current;
+          removeMarker(id);
+          // prevent interfering with TransformControls or other handlers
+          e.preventDefault();
+          e.stopPropagation();
+        } else {
+          setShowGuide(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [removeMarker]);
 
   // Select marker
   const selectMarker = useCallback((markerId: string) => {
@@ -1124,6 +1261,9 @@ export const FusionChamber: React.FC = () => {
           canvas.removeEventListener('pointerup', handleCanvasPointerUp.current);
           canvas.removeEventListener('pointerleave', handleCanvasPointerUp.current);
         }
+        // Remove mouse fallback listeners
+        canvas.removeEventListener('mousedown', handleCanvasPointerDown.current as any);
+        canvas.removeEventListener('mouseup', handleCanvasPointerUp.current as any);
         const { lost, restored } = contextHandlersRef.current;
         if (lost) canvas.removeEventListener('webglcontextlost', lost);
         if (restored) canvas.removeEventListener('webglcontextrestored', restored);
@@ -1157,6 +1297,12 @@ export const FusionChamber: React.FC = () => {
   // Effect: Load models when specimens change
   useEffect(() => {
     console.log('FusionChamber - Specimens changed:', specimens);
+
+    // If any panel was cleared to empty, also clear markers to avoid mismatched rig points
+    if ((specimens.left.status === 'empty' || specimens.right.status === 'empty') && markerObjectsRef.current.size > 0) {
+      console.log('[FusionChamber] Specimen empty detected → clearing markers');
+      clearMarkersOnly();
+    }
 
     Object.entries(specimens).forEach(([slotId, specimen]) => {
       console.log(`FusionChamber - Checking ${slotId}:`, {
@@ -1225,7 +1371,17 @@ export const FusionChamber: React.FC = () => {
         }
       }
     });
-  }, [specimens, loadModel]);
+  }, [specimens, loadModel, clearMarkersOnly]);
+
+  // Listen to inventory CLEAR events and clear markers in the chamber
+  useEffect(() => {
+    const onExternalClear = () => {
+      console.log('[FusionChamber] Received fusion:clear-markers → clearing markers');
+      clearMarkersOnly();
+    };
+    window.addEventListener('fusion:clear-markers', onExternalClear as any);
+    return () => window.removeEventListener('fusion:clear-markers', onExternalClear as any);
+  }, [clearMarkersOnly]);
 
   // Handle resize
   useEffect(() => {
@@ -1252,6 +1408,7 @@ export const FusionChamber: React.FC = () => {
             <span className="text-emerald-400 text-sm font-mono">
               FUSION CHAMBER
             </span>
+            <span className="ml-3 text-xs text-emerald-300/60 font-mono">(ESC to remove)</span>
           </div>
           <div className="flex items-center space-x-2">
             <button
@@ -1412,6 +1569,7 @@ export const FusionChamber: React.FC = () => {
             <div className="text-emerald-300/80 text-xs font-mono space-y-1 mb-3">
               <div>• Shift + Click: place a joint marker on the model surface.</div>
               <div>• Click a marker: select it, then drag the gizmo (or use arrow/W/S keys) to fine-tune.</div>
+              <div>• ESC: remove the most recently added marker.</div>
               <div>• Export JSON: saves the list of keypoints as [x, y, z] coordinates.</div>
             </div>
 

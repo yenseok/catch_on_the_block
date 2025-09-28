@@ -334,6 +334,8 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
                 setIsSavingLocal(false);
                 localStorage.removeItem(getLsKeyBySlot(slotId));
                 __imageFileBucket.delete(slotId);
+                // also clear rigging points in FusionChamber
+                window.dispatchEvent(new CustomEvent('fusion:clear-markers'));
               }}
               className="px-3 py-1 text-xs font-mono rounded border border-red-400/60 bg-red-400/10 text-red-400 hover:bg-red-400/20 transition-colors"
             >

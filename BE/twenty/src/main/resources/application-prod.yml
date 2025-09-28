@@ -44,18 +44,6 @@ file:
   temp:
     path: ${FILE_TEMP_PATH:/app/storage/temp}
 
-blockchain:
-  ganache:
-    url: http://twenty-ganache:8545
-    network-id: 5777
-  admin:
-    private-key: ${ADMIN_PRIVATE_KEY}
-    address: ${ADMIN_ADDRESS}
-  contracts:
-    purchase-record: ${BLOCKCHAIN_CONTRACTS_PURCHASE_RECORD:${PURCHASE_RECORD_CONTRACT_ADDRESS:}}
-  auto-approve:
-    enabled: true
-    threshold: 500
 
 logging:
   level:

@@ -35,6 +35,11 @@ interface FusionStore {
   updateMarker: (slotId: SlotId, marker: JointMarker) => void;
   removeMarker: (slotId: SlotId, markerId: string) => void;
 
+  // === Fusion API 상태 ===
+  jobId?: string;
+  setJobId: (jobId: string) => void;
+  clearJobId: () => void;
+
   // === 조합 결과 모달 상태/액션 ===
   resultModalOpen: boolean;
   resultPayload?: FusionResult;
@@ -174,6 +179,11 @@ export const useFusionStore = create<FusionStore>((set, get) => ({
       };
     });
   },
+
+  // === Fusion API 상태/액션 구현 ===
+  jobId: undefined,
+  setJobId: (jobId: string) => set({ jobId }),
+  clearJobId: () => set({ jobId: undefined }),
 
   // === 결과 모달 상태/액션 구현 ===
   resultModalOpen: false,

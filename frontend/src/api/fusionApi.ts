@@ -21,5 +21,5 @@ export const fusionApi = {
     } catch (error) {
       console.error("❌ 동물 조합 API Request Error:", error);
     }
-  },
+  } ,
 };

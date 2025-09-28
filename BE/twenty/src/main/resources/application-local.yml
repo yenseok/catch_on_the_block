@@ -52,9 +52,9 @@ custom:
   service:
     url: "http://localhost:8080"
 
-app:
-  fastapi:
-    base-url: http://localhost:8000
+#app:
+#  fastapi:
+#    base-url: http://localhost:8000
 
 blockchain:
   ganache:

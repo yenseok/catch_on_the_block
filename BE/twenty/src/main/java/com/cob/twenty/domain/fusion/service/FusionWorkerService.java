@@ -32,6 +32,7 @@ import com.cob.twenty.common.animal.entity.UserAnimal;
 import com.cob.twenty.common.animal.repository.AnimalImageRepository;
 import com.cob.twenty.common.animal.repository.UserAnimalRepository;
 import com.cob.twenty.domain.fusion.dto.FusionJobRequest;
+import com.cob.twenty.domain.fusion.utils.GeminiApiUtil;
 import com.cob.twenty.domain.inventory.dto.AiFusionResponse;
 import com.cob.twenty.domain.inventory.dto.AiGlbFusionRequest;
 
@@ -55,6 +56,7 @@ import reactor.util.retry.Retry;
 public class FusionWorkerService {
 
     private static final String CONTENT_TYPE_GLB = "model/gltf-binary";
+    private final GeminiApiUtil geminiApiUtil;
 
     @Qualifier("fastapiWebClient")
     private final WebClient fastapiWebClient;
@@ -112,6 +114,7 @@ public class FusionWorkerService {
         log.info("Worker {} processing fusion job: {}", workerId, jobId);
 
         try {
+            // Update status to PROCESSING
             fusionQueueService.updateJobStatus(jobId, "PROCESSING", null, null, null);
 
             switch (job.getRequestType()) {
@@ -351,8 +354,49 @@ public class FusionWorkerService {
             }
 
             String fusedGlbBase64 = Base64.getEncoder().encodeToString(fusedGlbBytes);
+            // 5) Base64로 DB/큐에 저장(필드명이 FBX였으면 GLB용 필드로 바꾸는 걸 권장)
+            // String fusedGlbBase64 = Base64.getEncoder().encodeToString(fusedGlbBytes);
+
+            // 6) 텍스처 합성 이미지
+            String fuseTexBase64 = geminiApiUtil.fuseAnimal(job.getImageData1(), job.getImageData2());
+
+            // 7) FastAPI /paint 호출
+            byte[] texBytes = Base64.getDecoder().decode(fuseTexBase64);
+            MultipartBodyBuilder paintMp = new MultipartBodyBuilder();
+
+            paintMp.part("image_file", new ByteArrayResource(texBytes) {
+                    @Override public String getFilename() { return jobId + "_tex.png"; }
+                })
+                .contentType(MediaType.IMAGE_PNG);
 
             fusionQueueService.updateJobStatus(jobId, "COMPLETED", fusedGlbBase64, null, null);
+            paintMp.part("mesh_file", new ByteArrayResource(fusedGlbBytes) {
+                    @Override public String getFilename() { return jobId + "_mesh.glb"; }
+                })
+                .contentType(MediaType.parseMediaType("model/gltf-binary"));
+
+            byte[] paintedGlbBytes = fastapiWebClient.post()
+                .uri("/paint")
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(BodyInserters.fromMultipartData(paintMp.build()))
+                .retrieve()
+                .bodyToMono(byte[].class)
+                .block();
+
+            if (paintedGlbBytes == null || paintedGlbBytes.length == 0) {
+                throw new RuntimeException("Paint API returned empty body");
+            }
+
+            String paintedGlbBase64 = Base64.getEncoder().encodeToString(paintedGlbBytes);
+
+            // 8) 최종 완료 업데이트 (painted 결과 저장)
+            fusionQueueService.updateJobStatus(
+                jobId,
+                "COMPLETED",
+                paintedGlbBase64,
+                null,
+                null
+            );
 
         } catch (Exception e) {
             throw new RuntimeException("Keypoint fusion failed", e);

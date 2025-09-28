@@ -4,12 +4,18 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
@@ -26,14 +32,21 @@ public class GeminiApiUtil {
     public String reposeAnimal(String base64Image) {
         return generateImage(
             List.of(base64Image), 
-            "Repose the animal into a neutral A-pose(head looking forward, not at the camera), shown from a slight side angle, isolated on a transparent background."
+            "Repose the animal into a neutral A-pose (head facing its own front, not looking at the camera).Show the animal from a slight side angle, positioned so that the animal is oriented facing toward the viewer’s left-hand side, while still partly showing the front of the body. The scene should be isolated on a transparent background, without shadows or background elements.."
             );
     }
 
     public String fuseTexture(String base64Image1, String base64Image2, String base64Target) {
         return generateImage(
             List.of(base64Image1, base64Image2, base64Target),
-            "Combine the textures of the first two animals and naturally apply the fused texture onto the third animal, while preserving the pose and perspective of the third image."
+            "Extract the natural fur/skin patterns from the first two animals and blend them into a new seamless pattern. Apply this pattern naturally onto the third animal, while preserving the pose and perspective of the third image."
+            );
+    }
+
+    public String fuseAnimal(String base64Image1, String base64Image2) {
+        return generateImage(
+            List.of(base64Image1, base64Image2),
+            "Fuse the two animals together into a single cohesive creature. Blend their physical features, colors, and textures naturally to create a harmonious hybrid animal. The resulting creature should look realistic and anatomically plausible, combining elements from both source images. transparent background."
             );
     }
 

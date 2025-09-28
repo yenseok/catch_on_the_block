@@ -3,6 +3,9 @@ spring:
     activate:
       on-profile: prod
 
+  codec:
+    max-in-memory-size: 50MB
+
   web3j:
     client-address: http://ganache:8545
 

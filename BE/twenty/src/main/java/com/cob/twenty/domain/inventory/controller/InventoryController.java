@@ -1,7 +1,7 @@
 package com.cob.twenty.domain.inventory.controller;
 
+import com.cob.twenty.domain.fusion.utils.GeminiApiUtil;
 import com.cob.twenty.domain.inventory.dto.FusionRequest;
-import com.cob.twenty.domain.inventory.dto.FusionResponse;
 import com.cob.twenty.domain.inventory.service.InventoryService;
 import com.cob.twenty.domain.fusion.dto.AsyncFusionResponse;
 import com.cob.twenty.domain.fusion.dto.FusionJobStatus;
@@ -24,6 +24,7 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
     private final FusionQueueService fusionQueueService;
+    private final GeminiApiUtil geminiApiUtil;
 
     /** GLB 다운로드 */
     @GetMapping("/{fileName}")
@@ -75,9 +76,13 @@ public class InventoryController {
             String imageData1 = Base64.getEncoder().encodeToString(image1.getBytes());
             String imageData2 = Base64.getEncoder().encodeToString(image2.getBytes());
 
+            // Gemini API를 사용하여 A-포즈 이미지 생성 (선택 사항)
+            String aPoseImage1 = geminiApiUtil.reposeAnimal(imageData1);
+            String aPoseImage2 = geminiApiUtil.reposeAnimal(imageData2);
+
             String jobId = fusionQueueService.submitFusionJobFromImages(
-                imageData1,
-                imageData2,
+                aPoseImage1, // imageData1,
+                aPoseImage2, // imageData2,
                 userId
             );
 

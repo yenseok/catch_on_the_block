@@ -46,7 +46,21 @@ export default function ItemDetailPage() {
       const response = await itemApi.getItemById(Number(id));
 
       if (response?.result) {
-        setItem(response.result);
+        const itemData = response.result;
+        // modelFileUrl에 백엔드 베이스 URL 추가
+        // console.log(
+        //   "🔍 ItemDetailPage - 원본 modelFileUrl:",
+        //   itemData.modelFileUrl
+        // );
+        const fullUrl = itemData.modelFileUrl
+          ? `${import.meta.env.VITE_FILE_BASE_URL}/${itemData.modelFileUrl}`
+          : "";
+        // console.log("🔍 ItemDetailPage - 변환된 fullUrl:", fullUrl);
+
+        setItem({
+          ...itemData,
+          modelFileUrl: fullUrl,
+        });
       } else {
         throw new Error("Item not found");
       }
@@ -59,14 +73,17 @@ export default function ItemDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!item || !window.confirm("Are you sure you want to delete this item?")) {
+    if (
+      !item ||
+      !window.confirm("Are you sure you want to delete this item?")
+    ) {
       return;
     }
 
     try {
       setIsDeleting(true);
 
-      const response = await itemApi.deleteItem(item.id, currentUserId);
+      const response = await itemApi.deleteItem(item.id);
 
       if (response) {
         alert("Item deleted successfully!");
@@ -165,7 +182,7 @@ export default function ItemDetailPage() {
             >
               <div className="aspect-square bg-slate-900/60 rounded-lg overflow-hidden">
                 <GLBViewer
-                  glbUrl={item.modelFileUrl}
+                  glbUrl={item.modelFileUrl || ""}
                   width="100%"
                   height="100%"
                   autoRotate={true}
@@ -196,7 +213,9 @@ export default function ItemDetailPage() {
                 {/* 가격 */}
                 <div className="bg-emerald-400/10 border border-emerald-400/30 rounded-lg p-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-emerald-400/60 font-mono text-sm">Price</span>
+                    <span className="text-emerald-400/60 font-mono text-sm">
+                      Price
+                    </span>
                     <span className="text-emerald-400 font-mono text-3xl font-bold">
                       {item.price} CTB
                     </span>
@@ -227,8 +246,12 @@ export default function ItemDetailPage() {
                     <span className="text-emerald-400/60 font-mono text-xs block mb-1">
                       STATUS
                     </span>
-                    <span className={`font-mono text-sm ${item.available ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {item.available ? 'AVAILABLE' : 'SOLD OUT'}
+                    <span
+                      className={`font-mono text-sm ${
+                        item.available ? "text-emerald-400" : "text-red-400"
+                      }`}
+                    >
+                      {item.available ? "AVAILABLE" : "SOLD OUT"}
                     </span>
                   </div>
                 </div>

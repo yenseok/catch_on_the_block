@@ -107,6 +107,13 @@ public class ItemServiceImpl implements ItemService {
   }
 
   @Override
+  public String getSellernName(Long sellerId) {
+    User seller = userRepository.findById(sellerId)
+        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 판매자입니다." + sellerId));
+    return seller.getUsername();
+  }
+
+  @Override
   @Transactional
   public boolean deleteItem(Long itemId, Long sellerId) {
     if (!userRepository.existsById(sellerId)) {

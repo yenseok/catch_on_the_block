@@ -142,6 +142,7 @@ export const MarketGLBViewer: React.FC<MarketGLBViewerProps> = ({
 }) => {
   const [mounted, setMounted] = useState(false);
   const [canvasError, setCanvasError] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const normalizedGlbUrl = useMemo(() => {
     if (!glbUrl) {
@@ -163,7 +164,31 @@ export const MarketGLBViewer: React.FC<MarketGLBViewerProps> = ({
       setMounted(true);
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // WebGL 컨텍스트 정리
+      setMounted(false);
+    };
+  }, []);
+
+  // 컴포넌트 언마운트 시 WebGL 리소스 정리
+  useEffect(() => {
+    return () => {
+      // Canvas의 WebGL 컨텍스트 정리
+      if (canvasRef.current) {
+        const canvas = canvasRef.current;
+        const gl = canvas.getContext('webgl') as WebGLRenderingContext | null ||
+                  canvas.getContext('webgl2') as WebGL2RenderingContext | null ||
+                  canvas.getContext('experimental-webgl') as WebGLRenderingContext | null;
+
+        if (gl) {
+          const loseContext = gl.getExtension('WEBGL_lose_context');
+          if (loseContext) {
+            loseContext.loseContext();
+          }
+        }
+      }
+    };
   }, []);
 
   if (!normalizedGlbUrl) {
@@ -196,6 +221,7 @@ export const MarketGLBViewer: React.FC<MarketGLBViewerProps> = ({
         </div>
       ) : mounted ? (
         <Canvas
+          ref={canvasRef}
           camera={{ position: [0, 1, 3], fov: 45 }}
           style={{ width: "100%", height: "100%", display: "block" }}
           onError={(error) => {

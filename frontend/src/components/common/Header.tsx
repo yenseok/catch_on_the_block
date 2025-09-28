@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { authApi } from "../../api/authApi";
+import { checkAuthAndNavigate } from "../../utils/authUtils";
 
 interface HeaderProps {
   onGoHome?: () => void;
@@ -25,7 +26,7 @@ export default function Header({ onGoHome }: HeaderProps) {
     };
 
     // 로그인/회원가입 페이지가 아닐 때만 사용자 정보를 가져옴
-    if (location.pathname !== '/login' && location.pathname !== '/register') {
+    if (location.pathname !== "/login" && location.pathname !== "/register") {
       fetchUser();
     } else {
       setCurrentUser(null);
@@ -146,7 +147,7 @@ export default function Header({ onGoHome }: HeaderProps) {
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => navigate("/mypage")}
+              onClick={() => checkAuthAndNavigate(navigate, "/mypage")}
             >
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
@@ -177,9 +178,11 @@ export default function Header({ onGoHome }: HeaderProps) {
               </div>
               <div className="text-emerald-300/60 font-mono text-xs truncate max-w-[200px]">
                 {currentUser.walletAddress
-                  ? `${currentUser.walletAddress.slice(0, 6)}...${currentUser.walletAddress.slice(-4)}`
-                  : "No Wallet"
-                }
+                  ? `${currentUser.walletAddress.slice(
+                      0,
+                      6
+                    )}...${currentUser.walletAddress.slice(-4)}`
+                  : "No Wallet"}
               </div>
             </div>
 

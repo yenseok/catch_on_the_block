@@ -1043,35 +1043,49 @@ export const FusionChamber: React.FC = () => {
   }, [jobId, markers, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
   // [FUSION-INTEGRATION-2-END]
 
-  // [FUSION-INTEGRATION-3] React to backend fusionStatus changes
+  // [FUSION-INTEGRATION-3] React to backend fusionStatus changes (sequential: GLB1 → GLB2)
   useEffect(() => {
     const fetchAndApply = async () => {
       if (!jobId) return;
       try {
-        // Define a narrow response type here
         interface FusionStatusResponse {
-          status: "PENDING" | "PROCESSING" | "WAITING_FOR_KEYPOINTS" | "PROCESSING_FUSION" | "COMPLETED" | "FAILED";
+          status: "PENDING" | "PROCESSING" | "GLB1_READY" | "GLB2_READY" | "WAITING_FOR_KEYPOINTS" | "PROCESSING_FUSION" | "COMPLETED" | "FAILED";
           glb1Base64?: string;
           glb2Base64?: string;
           result?: string; // fused FBX base64 (optional)
         }
         const res = (await fusionApi.getFusionStatus(jobId)) as FusionStatusResponse;
 
-        if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
-          // If GLBs are present from backend, convert and set into store (left/right)
-          if (res?.glb1Base64) {
-            const url1 = base64ToGlbUrl(res.glb1Base64);
-            setGLB('left', url1);
-          }
-          if (res?.glb2Base64) {
-            const url2 = base64ToGlbUrl(res.glb2Base64);
-            setGLB('right', url2);
-          }
+        // Helper to set left/right GLB from base64
+        const maybeSetLeft = (b64?: string) => {
+          if (!b64) return;
+          const url = base64ToGlbUrl(b64);
+          setGLB('left', url);
+        };
+        const maybeSetRight = (b64?: string) => {
+          if (!b64) return;
+          const url = base64ToGlbUrl(b64);
+          setGLB('right', url);
+        };
+
+        if (fusionStatus === 'GLB1_READY') {
+          // First model is ready → show ONLY the first model in the chamber.
+          maybeSetLeft(res?.glb1Base64);
+          // Ensure we are viewing the first model; do NOT auto-switch to the second.
+          setActiveSlot('left');
+          applyActiveVisibility();
+        } else if (fusionStatus === 'GLB2_READY') {
+          // Second model became ready later → load it, but keep focus on the first
+          // until the user finishes marking and presses NEXT OBJECT.
+          maybeSetRight(res?.glb2Base64);
+          // Do not switch activeSlot here; user triggers NEXT OBJECT.
+        } else if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
+          // Both are ready; in case we missed earlier transitions, ensure both are set.
+          maybeSetLeft(res?.glb1Base64);
+          maybeSetRight(res?.glb2Base64);
         } else if (fusionStatus === 'COMPLETED') {
-          // Optionally, if result is present we could open a modal or trigger download pathway.
-          // For now we just log; UI already has a result modal pathway via handleCombineWithAPI() preview.
           if (res?.result) {
-            console.log('[FusionChamber] Fusion COMPLETED, result FBX base64 available (length):', res.result.length);
+            console.log('[FusionChamber] Fusion COMPLETED, result payload length:', res.result.length);
           }
         }
       } catch (e) {
@@ -1079,10 +1093,15 @@ export const FusionChamber: React.FC = () => {
       }
     };
 
-    if (fusionStatus === 'WAITING_FOR_KEYPOINTS' || fusionStatus === 'COMPLETED') {
+    if (
+      fusionStatus === 'GLB1_READY' ||
+      fusionStatus === 'GLB2_READY' ||
+      fusionStatus === 'WAITING_FOR_KEYPOINTS' ||
+      fusionStatus === 'COMPLETED'
+    ) {
       fetchAndApply();
     }
-  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB]);
+  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB, setActiveSlot, applyActiveVisibility]);
 
   // Effect: Setup scene
   useEffect(() => {

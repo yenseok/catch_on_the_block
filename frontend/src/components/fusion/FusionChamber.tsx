@@ -1466,6 +1466,15 @@ export const FusionChamber: React.FC = () => {
     ? '전송 중...'
     : (canCombine ? 'COMBINE' : 'COMBINE (LOCKED)');
 
+  // ---- UI: export / next button labels & availability ----
+  const canExport = markers.length > 0 && !isSendingKeypoints;
+  const exportLabel = postExportPendingSwitch
+    ? 'NEXT OBJECT'
+    : `EXPORT JSON (${activeSlot.toUpperCase()})`;
+  const exportTitle = postExportPendingSwitch
+    ? '다음 객체로 전환합니다.'
+    : '현재 객체의 키포인트를 JSON으로 저장합니다.';
+
   return (
     <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
       {/* 상단 헤더 */}
@@ -1501,6 +1510,22 @@ export const FusionChamber: React.FC = () => {
               title="GLB, 마커, 로컬 저장 키포인트 모두 초기화합니다."
             >
               CLEAR ALL
+            </button>
+
+            {/* [ADDED] Export JSON / Next Object */}
+            <button
+              onClick={postExportPendingSwitch ? handleNextObject : exportMarkers}
+              disabled={!postExportPendingSwitch && !canExport}
+              className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
+                postExportPendingSwitch
+                  ? 'border-amber-400/60 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
+                  : (canExport
+                      ? 'border-emerald-400/60 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+                      : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed')
+              }`}
+              title={exportTitle}
+            >
+              {exportLabel}
             </button>
 
             <button

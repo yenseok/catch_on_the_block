@@ -217,30 +217,35 @@ export const FusionChamber: React.FC = () => {
 
   // --- Orientation helpers: prefer quadruped posture (low Y), ground to Y=0 ---
   const ensureUprightAndGround = (object: THREE.Object3D) => {
-    // Prefer a low profile (quadruped) instead of forcing tall upright posture.
+    // Try common X-rotation candidates; pick one that is "most horizontal":
+    // Maximize X*Z footprint while minimizing Y height.
     const original = object.rotation.clone();
-    // Try common X-rotation candidates; do NOT bias to stand up.
-    const cands = [0, Math.PI / 2, -Math.PI / 2];
-    let bestRotX = 0;
-    // Choose the candidate with **smallest** Y height (i.e., longest footprint on ground)
-    let bestHeight = Infinity;
+    const xCands = [0, Math.PI / 2, -Math.PI / 2, Math.PI];
+    let bestRx = 0;
+    let bestScore = -Infinity;
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
 
-    for (const rx of cands) {
+    for (const rx of xCands) {
       object.rotation.copy(original);
-      object.rotateX(rx);
+      object.rotation.x += rx;
       object.updateWorldMatrix(true, true);
       box.setFromObject(object);
       box.getSize(size);
-      if (size.y < bestHeight) { bestHeight = size.y; bestRotX = rx; }
+      // Score: prefer wide/long footprint (x*z) and penalize height (y)
+      const score = (size.x * size.z) - 2.5 * size.y;
+      if (score > bestScore) {
+        bestScore = score;
+        bestRx = rx;
+      }
     }
 
-    // Apply the best rotation and ground to Y=0
+    // Apply the best candidate
     object.rotation.copy(original);
-    object.rotateX(bestRotX);
+    object.rotation.x += bestRx;
     object.updateWorldMatrix(true, true);
 
+    // Ground to Y=0
     box.setFromObject(object);
     const minY = box.min.y;
     if (isFinite(minY)) {
@@ -250,7 +255,7 @@ export const FusionChamber: React.FC = () => {
   };
 
   const alignYawFacingCamera = (object: THREE.Object3D) => {
-    // Snap yaw to 0/±90/180 and pick orientation that is deepest in Z (faces camera at +Z)
+    // Snap yaw to 0/±90/180. Keep model roll level (z=0) to avoid "tilted head" into ground.
     const original = object.rotation.clone();
     const yawCands = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
     let bestEuler = new THREE.Euler().copy(original);
@@ -259,14 +264,15 @@ export const FusionChamber: React.FC = () => {
     const size = new THREE.Vector3();
 
     for (const ry of yawCands) {
-      object.rotation.set(original.x, original.y + ry, original.z);
+      object.rotation.set(original.x, original.y + ry, 0); // zero roll
       object.updateWorldMatrix(true, true);
       box.setFromObject(object);
       box.getSize(size);
-      const score = size.z - 0.25 * size.x; // prefer longer depth than width
+      // Prefer deeper Z than X (face camera at +Z), keep width narrower than depth
+      const score = (size.z - 0.25 * size.x);
       if (score > bestScore) {
         bestScore = score;
-        bestEuler.set(object.rotation.x, object.rotation.y, object.rotation.z);
+        bestEuler.set(object.rotation.x, object.rotation.y, 0);
       }
     }
     object.rotation.copy(bestEuler);

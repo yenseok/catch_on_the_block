@@ -64,7 +64,7 @@ export default function ItemDetailPage() {
         //   itemData.modelFileUrl
         // );
         const fullUrl = itemData.modelFileUrl
-          ? itemData.modelFileUrl.startsWith('http')
+          ? itemData.modelFileUrl.startsWith("http")
             ? itemData.modelFileUrl // 이미 완전한 URL
             : `${import.meta.env.VITE_FILE_BASE_URL}/${itemData.modelFileUrl}` // 상대 경로인 경우만 base URL 추가
           : "";
@@ -95,7 +95,7 @@ export default function ItemDetailPage() {
 
       if (data?.success || data?.result) {
         alert("구매가 완료되었습니다.");
-        navigate("/mypage");
+        navigate("/inventory");
       } else {
         throw new Error("구매 처리에 실패했습니다.");
       }

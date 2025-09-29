@@ -54,9 +54,10 @@ export default function Home() {
     // console.log("🔍 Home.tsx - 원본 modelFileUrl:", item.modelFileUrl);
 
     // modelFileUrl이 이미 완전한 URL인지 확인
-    const fullUrl = item.modelFileUrl && item.modelFileUrl.startsWith("http")
-      ? item.modelFileUrl
-      : item.modelFileUrl
+    const fullUrl =
+      item.modelFileUrl && item.modelFileUrl.startsWith("http")
+        ? item.modelFileUrl
+        : item.modelFileUrl
         ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
         : "";
 
@@ -133,26 +134,23 @@ export default function Home() {
   const handlePurchase = async (itemId: number, e: React.MouseEvent) => {
     e.stopPropagation();
 
-    await checkAuthForAction(
-      navigate,
-      async () => {
-        try {
-          const data = await purchaseApi.purchaseItem(itemId);
+    await checkAuthForAction(navigate, async () => {
+      try {
+        const data = await purchaseApi.purchaseItem(itemId);
 
-          console.log("Data입니다.", data);
+        console.log("Data입니다.", data);
 
-          if (data?.success || data?.result) {
-            alert("구매가 완료되었습니다.");
-            navigate("/mypage");
-          } else {
-            throw new Error("구매 처리에 실패했습니다.");
-          }
-        } catch (error) {
-          console.error("구매 실패:", error);
-          alert("구매에 실패했습니다.");
+        if (data?.success || data?.result) {
+          alert("구매가 완료되었습니다.");
+          navigate("/inventory");
+        } else {
+          throw new Error("구매 처리에 실패했습니다.");
         }
+      } catch (error) {
+        console.error("구매 실패:", error);
+        alert("구매에 실패했습니다.");
       }
-    );
+    });
   };
 
   return (
@@ -268,7 +266,9 @@ export default function Home() {
               transition={{ duration: 0.8, delay: 0.6 }}
             >
               <motion.button
-                onClick={() => checkAuthAndNavigate(navigate, "/market/register")}
+                onClick={() =>
+                  checkAuthAndNavigate(navigate, "/market/register")
+                }
                 className="w-full p-4 bg-emerald-600/20 border border-emerald-400/60 hover:border-emerald-400 hover:bg-emerald-600/30 rounded-lg text-emerald-400 font-mono text-sm font-bold transition-all duration-300 group"
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
@@ -320,7 +320,9 @@ export default function Home() {
                 return (
                   <motion.div
                     key={asset.id}
-                    onClick={() => checkAuthAndNavigate(navigate, `/market/item/${asset.id}`)}
+                    onClick={() =>
+                      checkAuthAndNavigate(navigate, `/market/item/${asset.id}`)
+                    }
                     className="bg-slate-800/60 backdrop-blur-sm border border-emerald-400/40 rounded-xl overflow-hidden shadow-xl hover:border-emerald-400/80 transition-all duration-300 cursor-pointer group"
                     whileHover={{ y: -8 }}
                     whileTap={{ scale: 0.98 }}

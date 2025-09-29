@@ -58,13 +58,15 @@ export default function ItemDetailPage() {
 
       if (response?.result) {
         const itemData = response.result;
-        // modelFileUrl에 백엔드 베이스 URL 추가
+        // URL이 이미 http/https로 시작하는 완전한 URL인지 확인
         // console.log(
         //   "🔍 ItemDetailPage - 원본 modelFileUrl:",
         //   itemData.modelFileUrl
         // );
         const fullUrl = itemData.modelFileUrl
-          ? `${import.meta.env.VITE_FILE_BASE_URL}/${itemData.modelFileUrl}`
+          ? itemData.modelFileUrl.startsWith('http')
+            ? itemData.modelFileUrl // 이미 완전한 URL
+            : `${import.meta.env.VITE_FILE_BASE_URL}/${itemData.modelFileUrl}` // 상대 경로인 경우만 base URL 추가
           : "";
         // console.log("🔍 ItemDetailPage - 변환된 fullUrl:", fullUrl);
 

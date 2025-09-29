@@ -83,6 +83,33 @@ export const FusionChamber: React.FC = () => {
   // [SEQUENTIAL-RIG-END]
   const [isSendingKeypoints, setIsSendingKeypoints] = useState(false);
   const [keypointError, setKeypointError] = useState<string | null>(null);
+  // Track saved JSON existence (avoid relying on ad-hoc localStorage reads)
+  const [hasSavedL, setHasSavedL] = useState<boolean>(false);
+  const [hasSavedR, setHasSavedR] = useState<boolean>(false);
+  // Sync saved JSON flags from localStorage
+  const syncSavedFlags = useCallback(() => {
+    try {
+      const L = localStorage.getItem('fusion_markers_left');
+      const R = localStorage.getItem('fusion_markers_right');
+      setHasSavedL(!!L);
+      setHasSavedR(!!R);
+    } catch {
+      setHasSavedL(false);
+      setHasSavedR(false);
+    }
+  }, []);
+
+  // Effect: Sync hasSavedL/hasSavedR from localStorage on mount and storage events
+  useEffect(() => {
+    syncSavedFlags();
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'fusion_markers_left' || e.key === 'fusion_markers_right') {
+        syncSavedFlags();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [syncSavedFlags]);
   const getCurrentKeypoint = useCallback(() => {
     const idx = markers.length;
     return KEYPOINTS_GUIDE[idx] ?? null;
@@ -1008,6 +1035,9 @@ export const FusionChamber: React.FC = () => {
     const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
     try {
       localStorage.setItem(storageKey, JSON.stringify(exportArray));
+      // Immediately update flags
+      if (storageKey === 'fusion_markers_left') setHasSavedL(true);
+      if (storageKey === 'fusion_markers_right') setHasSavedR(true);
       console.log(`[FusionChamber] Saved markers to localStorage (${storageKey}) in array schema`, exportArray);
       // Prepare for next object step: clear markers and flip button to NEXT OBJECT
       clearMarkersOnly();
@@ -1460,26 +1490,37 @@ export const FusionChamber: React.FC = () => {
   const canCombine = useMemo(() => {
     const leftReady = specimens.left.status === 'ready';
     const rightReady = specimens.right.status === 'ready';
-    let hasL = false, hasR = false;
-    try {
-      hasL = !!localStorage.getItem('fusion_markers_left');
-      hasR = !!localStorage.getItem('fusion_markers_right');
-    } catch {}
-    return leftReady && rightReady && hasL && hasR && !isSendingKeypoints;
-  }, [specimens.left.status, specimens.right.status, isSendingKeypoints]);
+    const hasJob = !!jobId;
+    return leftReady && rightReady && hasSavedL && hasSavedR && hasJob && !isSendingKeypoints;
+  }, [specimens.left.status, specimens.right.status, hasSavedL, hasSavedR, jobId, isSendingKeypoints]);
+
+  const combineLockReason = useMemo(() => {
+    if (isSendingKeypoints) return '전송 중입니다.';
+    if (!jobId) return 'jobId가 없습니다. 3D 생성 흐름을 먼저 실행하세요.';
+    if (specimens.left.status !== 'ready') return 'LEFT 모델이 준비되지 않았습니다.';
+    if (specimens.right.status !== 'ready') return 'RIGHT 모델이 준비되지 않았습니다.';
+    if (!hasSavedL && !hasSavedR) return '좌·우 모두 EXPORT JSON이 필요합니다.';
+    if (!hasSavedL) return 'LEFT에서 EXPORT JSON이 필요합니다.';
+    if (!hasSavedR) return 'RIGHT에서 EXPORT JSON이 필요합니다.';
+    return '조건을 확인하세요.';
+  }, [isSendingKeypoints, jobId, specimens.left.status, specimens.right.status, hasSavedL, hasSavedR]);
 
   const combineLabel = isSendingKeypoints
     ? '전송 중...'
     : (canCombine ? 'COMBINE' : 'COMBINE (LOCKED)');
 
   // ---- UI: export / next button labels & availability ----
+  const otherSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
+  const otherReady = specimens[otherSlot].status === 'ready';
+  const postExportWaiting = postExportPendingSwitch && activeSlot === 'left' && !otherReady;
   const canExport = markers.length > 0 && !isSendingKeypoints;
-  const exportLabel = postExportPendingSwitch
-    ? 'NEXT OBJECT'
-    : `EXPORT JSON (${activeSlot.toUpperCase()})`;
-  const exportTitle = postExportPendingSwitch
-    ? '다음 객체로 전환합니다.'
-    : '현재 객체의 키포인트를 JSON으로 저장합니다.';
+  const exportLabel = !postExportPendingSwitch
+    ? `EXPORT JSON (${activeSlot.toUpperCase()})`
+    : (postExportWaiting ? 'WAITING (GLB2)' : 'NEXT OBJECT');
+  const exportTitle = !postExportPendingSwitch
+    ? '현재 객체의 키포인트를 JSON으로 저장합니다.'
+    : (postExportWaiting ? 'GLB2가 준비되면 NEXT OBJECT로 전환됩니다.' : '다음 객체로 전환합니다.');
+  const exportButtonDisabled = (!postExportPendingSwitch && !canExport) || (postExportPendingSwitch && postExportWaiting);
 
   return (
     <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
@@ -1490,6 +1531,10 @@ export const FusionChamber: React.FC = () => {
             <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
             <span className="text-emerald-400 text-sm font-mono">FUSION CHAMBER</span>
             <span className="ml-3 text-xs text-emerald-300/60 font-mono">(ESC to remove)</span>
+            <span className="ml-3 text-[10px] font-mono text-emerald-300/60">
+              L:{specimens.left.status==='ready'?'R':'-'} R:{specimens.right.status==='ready'?'R':'-'} |
+              JL:{hasSavedL?'✓':'×'} JR:{hasSavedR?'✓':'×'} | job:{jobId? '✓':'×'}
+            </span>
           </div>
           <div className="flex items-center space-x-2">
             <button
@@ -1511,6 +1556,8 @@ export const FusionChamber: React.FC = () => {
                   localStorage.removeItem('fusion_markers_left');
                   localStorage.removeItem('fusion_markers_right');
                 } catch {}
+                setHasSavedL(false);
+                setHasSavedR(false);
               }}
               className="px-3 py-1 text-xs font-mono rounded border border-rose-400/60 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20"
               title="GLB, 마커, 로컬 저장 키포인트 모두 초기화합니다."
@@ -1520,8 +1567,16 @@ export const FusionChamber: React.FC = () => {
 
             {/* [ADDED] Export JSON / Next Object */}
             <button
-              onClick={postExportPendingSwitch ? handleNextObject : exportMarkers}
-              disabled={!postExportPendingSwitch && !canExport}
+              disabled={exportButtonDisabled}
+              onClick={() => {
+                if (!postExportPendingSwitch) {
+                  return exportMarkers();
+                }
+                if (postExportWaiting) {
+                  return; // GLB2 not ready; stay in WAITING state
+                }
+                return handleNextObject();
+              }}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
                 postExportPendingSwitch
                   ? 'border-amber-400/60 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
@@ -1542,7 +1597,7 @@ export const FusionChamber: React.FC = () => {
                   ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
                   : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
               }`}
-              title="양쪽 모델이 준비되고 양쪽 키포인트 JSON이 저장된 경우에만 활성화됩니다."
+              title={canCombine ? '두 모델과 키포인트가 준비되었습니다.' : combineLockReason}
             >
               {combineLabel}
             </button>

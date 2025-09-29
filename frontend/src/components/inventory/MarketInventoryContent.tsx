@@ -75,8 +75,11 @@ export default function MarketInventoryContent() {
         // 백엔드 응답을 프론트엔드 형식으로 변환
         const itemsWithFullUrl = response.result.map(
           (item: PurchasedItemResponse) => {
+            // URL이 이미 http/https로 시작하는 완전한 URL인지 확인
             const fullUrl = item.modelFileUrl
-              ? `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}`
+              ? item.modelFileUrl.startsWith('http')
+                ? item.modelFileUrl // 이미 완전한 URL
+                : `${import.meta.env.VITE_FILE_BASE_URL}/${item.modelFileUrl}` // 상대 경로인 경우만 base URL 추가
               : "";
             return {
               id: item.id,

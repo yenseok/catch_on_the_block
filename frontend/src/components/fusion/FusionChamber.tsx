@@ -83,10 +83,36 @@ export const FusionChamber: React.FC = () => {
   // [SEQUENTIAL-RIG-END]
   const [isSendingKeypoints, setIsSendingKeypoints] = useState(false);
   const [keypointError, setKeypointError] = useState<string | null>(null);
-  const getCurrentKeypoint = useCallback(() => {
-    const idx = markers.length;
-    return KEYPOINTS_GUIDE[idx] ?? null;
-  }, [markers.length]);
+  // Track saved JSON existence (avoid relying on ad-hoc localStorage reads)
+  const [hasSavedL, setHasSavedL] = useState<boolean>(false);
+  const [hasSavedR, setHasSavedR] = useState<boolean>(false);
+  // NOTE: GLB1 폴링 재적용 방지 가드
+  const lastAppliedStatusRef = useRef<string | null>(null);
+  // Sync saved JSON flags from localStorage
+  const syncSavedFlags = useCallback(() => {
+    try {
+      const L = localStorage.getItem('fusion_markers_left');
+      const R = localStorage.getItem('fusion_markers_right');
+      setHasSavedL(!!L);
+      setHasSavedR(!!R);
+    } catch {
+      setHasSavedL(false);
+      setHasSavedR(false);
+    }
+  }, []);
+
+  // Effect: Sync hasSavedL/hasSavedR from localStorage on mount and storage events
+  useEffect(() => {
+    syncSavedFlags();
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'fusion_markers_left' || e.key === 'fusion_markers_right') {
+        syncSavedFlags();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [syncSavedFlags]);
+  // NOTE: 사용하지 않는 getCurrentKeypoint 함수 제거됨
   // Create a camera-facing number label (gradient emerald style)
   const createNumberSprite = (num: number) => {
     const size = 128;
@@ -194,18 +220,7 @@ export const FusionChamber: React.FC = () => {
   }, [activeSlot]);
   // [SEQUENTIAL-RIG-END]
 
-  const getSceneBounds = useCallback(() => {
-    const roots = getLoadedModelRoots();
-    const box = new THREE.Box3();
-    const tmp = new THREE.Box3();
-    roots.forEach(root => { tmp.setFromObject(root); box.union(tmp); });
-    if (box.isEmpty()) box.set(new THREE.Vector3(-1,-1,-1), new THREE.Vector3(1,1,1));
-    const center = new THREE.Vector3();
-    const size = new THREE.Vector3();
-    box.getCenter(center);
-    box.getSize(size);
-    return { box, center, size };
-  }, [getLoadedModelRoots]);
+  // NOTE: 사용하지 않는 getSceneBounds 함수 제거됨
 
   // Helper: update React state marker position from a THREE.Object3D
   const syncSelectedMarkerPosition = useCallback(() => {
@@ -865,6 +880,7 @@ export const FusionChamber: React.FC = () => {
         transformControlsRef.current.detach();
       }
     }
+    // NOTE: 트랜스폼 컨트롤 정리 안정화
     if (transformControlsRef.current?.object === markerMesh) {
       transformControlsRef.current?.detach();
     }
@@ -905,14 +921,7 @@ export const FusionChamber: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [removeMarker]);
 
-  // Select marker
-  const selectMarker = useCallback((markerId: string) => {
-    const markerMesh = markerObjectsRef.current.get(markerId);
-    if (markerMesh) {
-      setSelectedMarker(markerId);
-      transformControlsRef.current?.attach(markerMesh);
-    }
-  }, []);
+  // NOTE: 사용하지 않는 selectMarker 함수 제거됨
 
   // Keyboard nudge
   useEffect(() => {
@@ -995,27 +1004,63 @@ export const FusionChamber: React.FC = () => {
     setDepthValue(0);
   }, []);
 
-  // Export markers to localStorage in new array schema (per active slot)
-  const exportMarkers = useCallback(() => {
-    // Build array of { name, x, y, z } matching requested schema
-    const exportArray = markers.map((m, i) => ({
-      name: EXPORT_NAME_GUIDE[i] ?? m.name ?? `P${i+1}`,
-      x: m.pos[0],
-      y: m.pos[1],
-      z: m.pos[2],
-    }));
-
-    const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(exportArray));
-      console.log(`[FusionChamber] Saved markers to localStorage (${storageKey}) in array schema`, exportArray);
-      // Prepare for next object step: clear markers and flip button to NEXT OBJECT
-      clearMarkersOnly();
-      setPostExportPendingSwitch(true);
-    } catch (e) {
-      console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
+  // NOTE: Export 후 현재 슬롯 GLB 제거 (다음 객체 준비용)
+  const clearCurrentSlotModel = useCallback(() => {
+    const currentModel = loadedModelsRef.current.get(activeSlot);
+    if (currentModel && sceneRef.current) {
+      console.log(`[FusionChamber] Removing ${activeSlot} model after export`);
+      sceneRef.current.remove(currentModel);
+      currentModel.traverse((c: any) => {
+        if (c.geometry) c.geometry.dispose?.();
+        if (c.material) {
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m: any) => {
+            if (m.map) m.map.dispose?.();
+            if (m.dispose) m.dispose();
+          });
+        }
+      });
+      loadedModelsRef.current.delete(activeSlot);
     }
-  }, [markers, activeSlot, clearMarkersOnly]);
+  }, [activeSlot]);
+
+// Export markers to localStorage in new array schema (per active slot)
+const exportMarkers = useCallback(() => {
+  // 최소 15개 찍혔는지 확인
+  if (markers.length < 15) {
+    const msg = `키포인트는 최소 ${EXPORT_NAME_GUIDE.length}개 필요합니다. (현재 ${markers.length}개)`;
+    setKeypointError(msg);
+    console.warn('[FusionChamber] Export blocked:', msg);
+    return;
+  }
+
+  // ✅ markers가 17개까지 찍혀도 앞의 15개만 export
+  const capped = markers.slice(0, 15);
+  const exportArray = capped.map((m, i) => ({
+    name: EXPORT_NAME_GUIDE[i],
+    x: m.pos[0],
+    y: m.pos[1],
+    z: m.pos[2],
+  }));
+
+  const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(exportArray));
+    if (storageKey === 'fusion_markers_left') setHasSavedL(true);
+    if (storageKey === 'fusion_markers_right') setHasSavedR(true);
+    console.log(`[FusionChamber] Saved STRICT 15-point array to ${storageKey}:`, exportArray);
+
+    // NEXT OBJECT 단계 준비 - 마커 제거 + 현재 모델 제거
+    clearMarkersOnly();
+    clearCurrentSlotModel();
+    setPostExportPendingSwitch(true);
+    setKeypointError(null);
+  } catch (e) {
+    const msg = '로컬 저장소에 키포인트를 저장하지 못했습니다.';
+    setKeypointError(msg);
+    console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
+  }
+}, [markers, activeSlot, clearMarkersOnly, clearCurrentSlotModel]);
 
   // [SEQUENTIAL-RIG] switch to next object (toggle active slot if available)
   const handleNextObject = useCallback(() => {
@@ -1046,58 +1091,12 @@ export const FusionChamber: React.FC = () => {
     }
   }, []);
 
-  // ✅ 조합 버튼: 썸네일 캡처 → 결과 모달 오픈
-  const handleCombine = useCallback(() => {
-    const preview = capturePreview();
-    openResultModal({
-      // resultGlbUrl: ... // 추후 실제 합성 GLB URL 연결 시 사용
-      previewImageUrl: preview,
-      meta: {
-        markers: markers.length,
-        leftReady: specimens.left.status === 'ready',
-        rightReady: specimens.right.status === 'ready',
-        ts: Date.now(),
-      },
-    });
-  }, [capturePreview, openResultModal, markers.length, specimens.left.status, specimens.right.status]);
+  // NOTE: 사용하지 않는 handleCombine 함수 제거됨 (handleCombineWithAPI 사용)
 
   // [FUSION-INTEGRATION-2-START]
-  // Helper: Convert GLB URL to base64
-  const glbUrlToBase64 = useCallback(async (glbUrl: string): Promise<string> => {
-    try {
-      const response = await fetch(glbUrl);
-      if (!response.ok) throw new Error(`Failed to fetch GLB: ${response.statusText}`);
-      const blob = await response.blob();
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = reader.result as string;
-          // Remove data:application/octet-stream;base64, prefix
-          const base64 = result.split(',')[1];
-          resolve(base64);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    } catch (error) {
-      console.error('Error converting GLB to base64:', error);
-      throw error;
-    }
-  }, []);
-
   // Helper: Convert Three.js coords to Blender coords (x,y,z) -> (x,z,y)
   const threeToBlender = useCallback((p: [number, number, number]): [number, number, number] => {
     return [p[0], p[2], p[1]];
-  }, []);
-
-  // Helper: Convert base64 (GLB) to ObjectURL
-  const base64ToGlbUrl = useCallback((base64: string): string => {
-    const byteChars = atob(base64);
-    const byteNumbers = new Array(byteChars.length);
-    for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
-    const byteArray = new Uint8Array(byteNumbers);
-    const blob = new Blob([byteArray], { type: 'model/gltf-binary' });
-    return URL.createObjectURL(blob);
   }, []);
 
   // Helper: Send keypoints to API (loads markers from localStorage for left/right)
@@ -1160,26 +1159,11 @@ export const FusionChamber: React.FC = () => {
       const keypoints1Json = JSON.stringify(leftMapped);
       const keypoints2Json = JSON.stringify(rightMapped);
 
-      // 2) Convert GLB URLs to base64 (left/right)
-      let glb1Base64 = '';
-      let glb2Base64 = '';
-      if (leftSpecimen.status === 'ready' && leftSpecimen.glbUrl) {
-        glb1Base64 = await glbUrlToBase64(leftSpecimen.glbUrl);
-      } else {
-        const msg = 'Left model is not ready. Please generate the 3D model for LEFT first.';
-        setKeypointError(msg);
-        throw new Error(msg);
-      }
-      if (rightSpecimen.status === 'ready' && rightSpecimen.glbUrl) {
-        glb2Base64 = await glbUrlToBase64(rightSpecimen.glbUrl);
-      } else {
-        const msg = 'Right model is not ready. Please generate the 3D model for RIGHT first.';
-        setKeypointError(msg);
-        throw new Error(msg);
-      }
-
-      // 3) Send payload to API
-      const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
+      // 2) Send payload to API (백엔드는 키포인트 JSON만 받음)
+      const payload = {
+        keypoints1Json,
+        keypoints2Json
+      };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1203,7 +1187,7 @@ export const FusionChamber: React.FC = () => {
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, glbUrlToBase64, threeToBlender]);
+  }, [jobId, specimens, threeToBlender]);
 
   // Updated combine handler with keypoints API integration - validates left/right marker JSONs in localStorage
   const handleCombineWithAPI = useCallback(async () => {
@@ -1247,6 +1231,11 @@ export const FusionChamber: React.FC = () => {
   useEffect(() => {
     const fetchAndApply = async () => {
       if (!jobId) return;
+      // NOTE: 동일 fusionStatus 재적용 방지 가드
+      if (lastAppliedStatusRef.current === fusionStatus) {
+        console.log(`[FusionChamber][STATUS] Skipping re-application of same status: ${fusionStatus}`);
+        return;
+      }
       try {
         interface FusionStatusResponse {
           status: "PENDING" | "PROCESSING" | "GLB1_READY" | "GLB2_READY" | "WAITING_FOR_KEYPOINTS" | "PROCESSING_FUSION" | "COMPLETED" | "FAILED";
@@ -1256,38 +1245,24 @@ export const FusionChamber: React.FC = () => {
         }
         const res = (await fusionApi.getFusionStatus(jobId)) as FusionStatusResponse;
 
-        // Helper to set left/right GLB from base64
-        const maybeSetLeft = (b64?: string) => {
-          if (!b64) return;
-          const url = base64ToGlbUrl(b64);
-          setGLB('left', url);
-        };
-        const maybeSetRight = (b64?: string) => {
-          if (!b64) return;
-          const url = base64ToGlbUrl(b64);
-          setGLB('right', url);
-        };
+        // NOTE: 폴링에서 GLB 재설정 완전 차단
+        // 백엔드에서 GLB는 별도로 관리하므로 폴링에서는 처리하지 않음
 
         if (fusionStatus === 'GLB1_READY') {
-          // First model is ready → show ONLY the first model in the chamber.
-          maybeSetLeft(res?.glb1Base64);
-          // Ensure we are viewing the first model; do NOT auto-switch to the second.
-          setActiveSlot('left');
-          applyActiveVisibility();
+          console.log('[FusionChamber][STATUS] GLB1_READY received - GLB 처리는 specimens 변경으로 처리됨');
         } else if (fusionStatus === 'GLB2_READY') {
-          // Second model became ready later → load it, but keep focus on the first
-          // until the user finishes marking and presses NEXT OBJECT.
-          maybeSetRight(res?.glb2Base64);
-          // Do not switch activeSlot here; user triggers NEXT OBJECT.
+          console.log('[FusionChamber][STATUS] GLB2_READY received - GLB 처리는 specimens 변경으로 처리됨');
         } else if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
-          // Both are ready; in case we missed earlier transitions, ensure both are set.
-          maybeSetLeft(res?.glb1Base64);
-          maybeSetRight(res?.glb2Base64);
+          console.log('[FusionChamber][STATUS] WAITING_FOR_KEYPOINTS received - 키포인트 입력 대기 중');
         } else if (fusionStatus === 'COMPLETED') {
+          console.log('[FusionChamber][STATUS] Fusion COMPLETED');
           if (res?.result) {
-            console.log('[FusionChamber] Fusion COMPLETED, result payload length:', res.result.length);
+            console.log('[FusionChamber] Fusion result payload length:', res.result.length);
           }
         }
+
+        // NOTE: 상태 처리 완료 후 가드 업데이트
+        lastAppliedStatusRef.current = fusionStatus ?? null;
       } catch (e) {
         console.warn('[FusionChamber] Failed to fetch status payload:', e);
       }
@@ -1301,7 +1276,7 @@ export const FusionChamber: React.FC = () => {
     ) {
       fetchAndApply();
     }
-  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB, setActiveSlot, applyActiveVisibility]);
+  }, [fusionStatus, jobId, specimens]);
 
   // Effect: Setup scene
   useEffect(() => {
@@ -1460,26 +1435,37 @@ export const FusionChamber: React.FC = () => {
   const canCombine = useMemo(() => {
     const leftReady = specimens.left.status === 'ready';
     const rightReady = specimens.right.status === 'ready';
-    let hasL = false, hasR = false;
-    try {
-      hasL = !!localStorage.getItem('fusion_markers_left');
-      hasR = !!localStorage.getItem('fusion_markers_right');
-    } catch {}
-    return leftReady && rightReady && hasL && hasR && !isSendingKeypoints;
-  }, [specimens.left.status, specimens.right.status, isSendingKeypoints]);
+    const hasJob = !!jobId;
+    return leftReady && rightReady && hasSavedL && hasSavedR && hasJob && !isSendingKeypoints;
+  }, [specimens.left.status, specimens.right.status, hasSavedL, hasSavedR, jobId, isSendingKeypoints]);
+
+  const combineLockReason = useMemo(() => {
+    if (isSendingKeypoints) return '전송 중입니다.';
+    if (!jobId) return 'jobId가 없습니다. 3D 생성 흐름을 먼저 실행하세요.';
+    if (specimens.left.status !== 'ready') return 'LEFT 모델이 준비되지 않았습니다.';
+    if (specimens.right.status !== 'ready') return 'RIGHT 모델이 준비되지 않았습니다.';
+    if (!hasSavedL && !hasSavedR) return '좌·우 모두 EXPORT JSON이 필요합니다.';
+    if (!hasSavedL) return 'LEFT에서 EXPORT JSON이 필요합니다.';
+    if (!hasSavedR) return 'RIGHT에서 EXPORT JSON이 필요합니다.';
+    return '조건을 확인하세요.';
+  }, [isSendingKeypoints, jobId, specimens.left.status, specimens.right.status, hasSavedL, hasSavedR]);
 
   const combineLabel = isSendingKeypoints
     ? '전송 중...'
     : (canCombine ? 'COMBINE' : 'COMBINE (LOCKED)');
 
   // ---- UI: export / next button labels & availability ----
-  const canExport = markers.length > 0 && !isSendingKeypoints;
-  const exportLabel = postExportPendingSwitch
-    ? 'NEXT OBJECT'
-    : `EXPORT JSON (${activeSlot.toUpperCase()})`;
-  const exportTitle = postExportPendingSwitch
-    ? '다음 객체로 전환합니다.'
-    : '현재 객체의 키포인트를 JSON으로 저장합니다.';
+  const otherSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
+  const otherReady = specimens[otherSlot].status === 'ready';
+  const postExportWaiting = postExportPendingSwitch && activeSlot === 'left' && !otherReady;
+  const canExport = markers.length === KEYPOINTS_GUIDE.length && !isSendingKeypoints;
+  const exportLabel = !postExportPendingSwitch
+    ? `EXPORT JSON (${activeSlot.toUpperCase()})`
+    : (postExportWaiting ? 'WAITING (GLB2)' : 'NEXT OBJECT');
+  const exportTitle = !postExportPendingSwitch
+    ? `현재 객체의 키포인트를 JSON으로 저장합니다. (필수 개수: ${KEYPOINTS_GUIDE.length})`
+    : (postExportWaiting ? 'GLB2가 준비되면 NEXT OBJECT로 전환됩니다.' : '다음 객체로 전환합니다.');
+  const exportButtonDisabled = (!postExportPendingSwitch && !canExport) || (postExportPendingSwitch && postExportWaiting);
 
   return (
     <div className="relative h-full bg-slate-800/60 backdrop-blur-sm rounded-xl border border-emerald-400/40 overflow-hidden">
@@ -1490,6 +1476,10 @@ export const FusionChamber: React.FC = () => {
             <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
             <span className="text-emerald-400 text-sm font-mono">FUSION CHAMBER</span>
             <span className="ml-3 text-xs text-emerald-300/60 font-mono">(ESC to remove)</span>
+            <span className="ml-3 text-[10px] font-mono text-emerald-300/60">
+              L:{specimens.left.status==='ready'?'R':'-'} R:{specimens.right.status==='ready'?'R':'-'} |
+              JL:{hasSavedL?'✓':'×'} JR:{hasSavedR?'✓':'×'} | job:{jobId? '✓':'×'}
+            </span>
           </div>
           <div className="flex items-center space-x-2">
             <button
@@ -1511,6 +1501,8 @@ export const FusionChamber: React.FC = () => {
                   localStorage.removeItem('fusion_markers_left');
                   localStorage.removeItem('fusion_markers_right');
                 } catch {}
+                setHasSavedL(false);
+                setHasSavedR(false);
               }}
               className="px-3 py-1 text-xs font-mono rounded border border-rose-400/60 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20"
               title="GLB, 마커, 로컬 저장 키포인트 모두 초기화합니다."
@@ -1520,8 +1512,16 @@ export const FusionChamber: React.FC = () => {
 
             {/* [ADDED] Export JSON / Next Object */}
             <button
-              onClick={postExportPendingSwitch ? handleNextObject : exportMarkers}
-              disabled={!postExportPendingSwitch && !canExport}
+              disabled={exportButtonDisabled}
+              onClick={() => {
+                if (!postExportPendingSwitch) {
+                  return exportMarkers();
+                }
+                if (postExportWaiting) {
+                  return; // GLB2 not ready; stay in WAITING state
+                }
+                return handleNextObject();
+              }}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
                 postExportPendingSwitch
                   ? 'border-amber-400/60 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
@@ -1542,7 +1542,7 @@ export const FusionChamber: React.FC = () => {
                   ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
                   : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
               }`}
-              title="양쪽 모델이 준비되고 양쪽 키포인트 JSON이 저장된 경우에만 활성화됩니다."
+              title={canCombine ? '두 모델과 키포인트가 준비되었습니다.' : combineLockReason}
             >
               {combineLabel}
             </button>
@@ -1612,3 +1612,4 @@ export const FusionChamber: React.FC = () => {
     </div>
   );
 }
+

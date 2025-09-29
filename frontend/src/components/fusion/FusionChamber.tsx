@@ -335,7 +335,7 @@ export const FusionChamber: React.FC = () => {
     renderer.domElement.style.left = '0';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
-    renderer.domElement.style.zIndex = '999';
+    renderer.domElement.style.zIndex = '10'; // UI 오버레이가 위로 오도록 낮춤
 
     // ---- Context loss / restore ----
     const onContextLost = (e: Event) => {
@@ -774,6 +774,11 @@ export const FusionChamber: React.FC = () => {
     );
   }, [setMarkers]);
 
+  // [ADDED] 깊이 슬라이더 값이 바뀔 때 마지막 마커 위치를 즉시 반영
+  useEffect(() => {
+    setLastMarkerDepth(depthValue);
+  }, [depthValue, setLastMarkerDepth]);
+
   // Simplified: Click to select marker
   const handleClick = useCallback((event: MouseEvent) => {
     event.preventDefault();
@@ -1089,7 +1094,7 @@ export const FusionChamber: React.FC = () => {
     return URL.createObjectURL(blob);
   }, []);
 
-  // Helper: Send keypoints to API
+  // Helper: Send keypoints to API (loads markers from localStorage for left/right)
   const sendKeypointsToAPI = useCallback(async () => {
     if (!jobId) {
       throw new Error('No jobId available. Please upload images first.');
@@ -1152,22 +1157,26 @@ export const FusionChamber: React.FC = () => {
       // 2) Convert GLB URLs to base64 (left/right)
       let glb1Base64 = '';
       let glb2Base64 = '';
-
-      // Convert GLB URLs to base64
       if (leftSpecimen.status === 'ready' && leftSpecimen.glbUrl) {
         glb1Base64 = await glbUrlToBase64(leftSpecimen.glbUrl);
+      } else {
+        const msg = 'Left model is not ready. Please generate the 3D model for LEFT first.';
+        setKeypointError(msg);
+        throw new Error(msg);
       }
       if (rightSpecimen.status === 'ready' && rightSpecimen.glbUrl) {
         glb2Base64 = await glbUrlToBase64(rightSpecimen.glbUrl);
+      } else {
+        const msg = 'Right model is not ready. Please generate the 3D model for RIGHT first.';
+        setKeypointError(msg);
+        throw new Error(msg);
       }
 
       // 3) Send payload to API
       const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
@@ -1176,9 +1185,7 @@ export const FusionChamber: React.FC = () => {
       }
 
       const result = await response.json();
-      console.log('Keypoints sent successfully:', result);
-
-      // Clear error and proceed to next step (polling)
+      console.log('Keypoints (L/R) sent successfully:', result);
       setKeypointError(null);
       return result;
 
@@ -1190,22 +1197,25 @@ export const FusionChamber: React.FC = () => {
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, markers, glbUrlToBase64, threeToBlender]);
+  }, [jobId, specimens, glbUrlToBase64, threeToBlender]);
 
-  // Updated combine handler with keypoints API integration
+  // Updated combine handler with keypoints API integration - validates left/right marker JSONs in localStorage
   const handleCombineWithAPI = useCallback(async () => {
     if (!jobId) {
-      setKeypointError('No jobId found. Please upload images first.');
+      setKeypointError('No jobId found. Please upload/generate both models first.');
       return;
     }
 
-    if (markers.length === 0) {
-      setKeypointError('Please add keypoint markers before combining.');
+    // Ensure both sides have exported markers saved in localStorage
+    const L = localStorage.getItem('fusion_markers_left');
+    const R = localStorage.getItem('fusion_markers_right');
+    if (!L || !R) {
+      setKeypointError('Please EXPORT JSON for both LEFT and RIGHT before combining.');
       return;
     }
 
     try {
-      // Send keypoints to API
+      // Send keypoints for left/right sets
       await sendKeypointsToAPI();
 
       // Capture preview and open result modal for status polling
@@ -1213,19 +1223,18 @@ export const FusionChamber: React.FC = () => {
       openResultModal({
         previewImageUrl: preview,
         meta: {
-          markers: markers.length,
+          // show counts from saved payloads to the modal metadata if needed
           leftReady: specimens.left.status === 'ready',
           rightReady: specimens.right.status === 'ready',
           jobId,
           ts: Date.now(),
         },
       });
-
     } catch (error) {
       console.error('Combine operation failed:', error);
-      // Error already set in sendKeypointsToAPI
+      // keypointError is already handled in sendKeypointsToAPI
     }
-  }, [jobId, markers, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
+  }, [jobId, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
   // [FUSION-INTEGRATION-2-END]
 
   // [FUSION-INTEGRATION-3] React to backend fusionStatus changes (sequential: GLB1 → GLB2)
@@ -1474,6 +1483,26 @@ export const FusionChamber: React.FC = () => {
             >
               KEYPOINT GUIDE
             </button>
+
+            {/* [ADDED] Clear All: GLB + 마커 + 저장된 키포인트 초기화 */}
+            <button
+              onClick={() => {
+                clearChamber();
+                try {
+                  clearSpecimen('left');
+                  clearSpecimen('right');
+                } catch {}
+                try {
+                  localStorage.removeItem('fusion_markers_left');
+                  localStorage.removeItem('fusion_markers_right');
+                } catch {}
+              }}
+              className="px-3 py-1 text-xs font-mono rounded border border-rose-400/60 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20"
+              title="GLB, 마커, 로컬 저장 키포인트 모두 초기화합니다."
+            >
+              CLEAR ALL
+            </button>
+
             <button
               onClick={handleCombineWithAPI}
               disabled={!canCombine}
@@ -1492,6 +1521,29 @@ export const FusionChamber: React.FC = () => {
 
       {/* 3D Canvas Mount */}
       <div ref={mountRef} className="absolute inset-0" />
+
+      {/* [ADDED] 최근 마커 깊이 조절 슬라이더 */}
+      <div className="absolute left-3 bottom-3 z-30 bg-slate-900/80 border border-emerald-400/30 rounded-md px-3 py-2">
+        <div className="text-emerald-300 text-xs font-mono mb-1">DEPTH (last marker)</div>
+        <input
+          type="range"
+          min={-0.2}
+          max={0.2}
+          step={0.005}
+          value={depthValue}
+          onChange={(e) => setDepthValue(parseFloat(e.target.value))}
+          className="w-56 accent-emerald-400"
+          title="표면 기준 안/밖으로 미세 조절"
+        />
+      </div>
+
+      {/* [ADDED] 사용 방법 안내 (상시 오버레이) */}
+      <div className="absolute right-3 bottom-3 z-30 bg-slate-900/80 border border-emerald-400/30 rounded-md px-3 py-2 text-emerald-300 text-xs font-mono space-y-0.5">
+        <div><span className="text-emerald-400">Shift+Click</span>: 포인트 추가</div>
+        <div><span className="text-emerald-400">ESC</span>: 마지막 포인트 삭제</div>
+        <div><span className="text-emerald-400">← → ↑ ↓ / W S</span>: 미세 이동</div>
+        <div><span className="text-emerald-400">슬라이더</span>: 깊이(노멀 방향) 조절</div>
+      </div>
 
       {/* Keypoint Guide Panel */}
       {showGuide && (

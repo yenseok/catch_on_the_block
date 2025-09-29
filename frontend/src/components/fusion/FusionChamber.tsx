@@ -1028,43 +1028,43 @@ export const FusionChamber: React.FC = () => {
     }
   }, [activeSlot]);
 
-  // Export markers to localStorage in new array schema (per active slot)
-  const exportMarkers = useCallback(() => {
-    // 15개 정확히 아니면 차단
-    if (markers.length !== KEYPOINTS_GUIDE.length) {
-      const msg = `키포인트는 ${KEYPOINTS_GUIDE.length}개 모두 필요합니다. (현재 ${markers.length}개)`;
-      setKeypointError(msg);
-      console.warn('[FusionChamber] Export blocked:', msg);
-      return;
-    }
+// Export markers to localStorage in new array schema (per active slot)
+const exportMarkers = useCallback(() => {
+  // 최소 15개 찍혔는지 확인
+  if (markers.length < 15) {
+    const msg = `키포인트는 최소 ${EXPORT_NAME_GUIDE.length}개 필요합니다. (현재 ${markers.length}개)`;
+    setKeypointError(msg);
+    console.warn('[FusionChamber] Export blocked:', msg);
+    return;
+  }
 
-    // 순서/이름을 EXPORT_NAME_GUIDE로 강제
-    const capped = markers.slice(0, KEYPOINTS_GUIDE.length);
-    const exportArray = capped.map((m, i) => ({
-      name: EXPORT_NAME_GUIDE[i],
-      x: m.pos[0],
-      y: m.pos[1],
-      z: m.pos[2],
-    }));
+  // ✅ markers가 17개까지 찍혀도 앞의 15개만 export
+  const capped = markers.slice(0, 15);
+  const exportArray = capped.map((m, i) => ({
+    name: EXPORT_NAME_GUIDE[i],
+    x: m.pos[0],
+    y: m.pos[1],
+    z: m.pos[2],
+  }));
 
-    const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(exportArray));
-      if (storageKey === 'fusion_markers_left') setHasSavedL(true);
-      if (storageKey === 'fusion_markers_right') setHasSavedR(true);
-      console.log(`[FusionChamber] Saved STRICT 15-point array to ${storageKey}:`, exportArray);
+  const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(exportArray));
+    if (storageKey === 'fusion_markers_left') setHasSavedL(true);
+    if (storageKey === 'fusion_markers_right') setHasSavedR(true);
+    console.log(`[FusionChamber] Saved STRICT 15-point array to ${storageKey}:`, exportArray);
 
-      // NEXT OBJECT 단계 준비 - 마커 제거 + 현재 모델 제거
-      clearMarkersOnly();
-      clearCurrentSlotModel();
-      setPostExportPendingSwitch(true);
-      setKeypointError(null);
-    } catch (e) {
-      const msg = '로컬 저장소에 키포인트를 저장하지 못했습니다.';
-      setKeypointError(msg);
-      console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
-    }
-  }, [markers, activeSlot, clearMarkersOnly, clearCurrentSlotModel]);
+    // NEXT OBJECT 단계 준비 - 마커 제거 + 현재 모델 제거
+    clearMarkersOnly();
+    clearCurrentSlotModel();
+    setPostExportPendingSwitch(true);
+    setKeypointError(null);
+  } catch (e) {
+    const msg = '로컬 저장소에 키포인트를 저장하지 못했습니다.';
+    setKeypointError(msg);
+    console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
+  }
+}, [markers, activeSlot, clearMarkersOnly, clearCurrentSlotModel]);
 
   // [SEQUENTIAL-RIG] switch to next object (toggle active slot if available)
   const handleNextObject = useCallback(() => {

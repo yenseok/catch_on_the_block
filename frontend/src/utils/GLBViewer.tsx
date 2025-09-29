@@ -219,8 +219,8 @@ export const GLBViewer: React.FC<GLBViewerProps> = ({
           dpr={Math.min(window.devicePixelRatio, 2)}
         >
           <CanvasResizer />
-          <ambientLight intensity={1.0} />
-          <directionalLight position={[10, 10, 5]} intensity={1.5} />
+          <ambientLight intensity={1.2} />
+          <directionalLight position={[10, 10, 5]} intensity={2.0} />
 
           <GLBErrorBoundary fallback={null}>
             <Suspense fallback={null}>

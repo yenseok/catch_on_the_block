@@ -308,7 +308,7 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
         formData.append('image1', new File([leftFile], leftFile.name, { type: leftFile.type || 'image/jpeg' }));
         formData.append('image2', new File([rightFile], rightFile.name, { type: rightFile.type || 'image/jpeg' }));
 
-        const res = await fetch('/api/inventory/fusion/upload', {
+        const res = await fetch('/api/inventory/fusion/gemini', {
           method: 'POST',
           body: formData,
         });
@@ -317,21 +317,16 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           throw new Error(`Upload failed: ${res.status} ${res.statusText}`);
         }
 
-        const json = await res.json();
-        const { jobId, statusUrl } = json || {};
-        if (jobId) {
-          setJobId(jobId);
-          setLastJobId(jobId);
-          // Immediately reflect queued status across both panels until polling updates it
-          setFusionStatus('PENDING' as any);
-          console.log('[FusionInventoryPanel] 3D job submitted:', { jobId, statusUrl });
-          // 🔹 Ephemeral UI acknowledgement so users see a clear confirmation
-          setSubmitAck('전송 완료');
-          setSubmittedAt(Date.now());
-          window.setTimeout(() => setSubmitAck(null), 3000);
-        } else {
-          throw new Error('Invalid response: jobId missing');
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) {
+          throw new Error("Fusion API returned empty GLB");
         }
+
+        // GLBViewer에서 쓸 수 있도록 URL 생성
+        const glbUrl = URL.createObjectURL(blob);
+
+        // 상태 업데이트
+        uploadMock('left' as SlotId, new File([blob], "fused_textured.glb", { type: "model/gltf-binary" }));
 
         // Done
         setIsSubmittingPair(false);

@@ -41,6 +41,7 @@ export default function Header({ onGoHome }: HeaderProps) {
         return "AUTHENTICATION MODE";
       case "/logout":
         return "SESSION TERMINATING";
+
       case "/fusion":
         return "FUSION LAB ONLINE";
       case "/inventory":
@@ -129,7 +130,7 @@ export default function Header({ onGoHome }: HeaderProps) {
           </div>
 
           {/* 우측 네비게이션 */}
-          <div className="flex items-center space-x-6">
+          <div className="flex items-center space-x-4">
             {/* 에셋 만들기 버튼 */}
             <motion.button
               className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
@@ -142,16 +143,16 @@ export default function Header({ onGoHome }: HeaderProps) {
                 MAKE ASSET
               </span>
             </motion.button>
-            {/* 마이페이지 버튼 */}
+            {/* 인벤토리 버튼 */}
             <motion.button
-              className="flex items-center space-x-2 px-3 py-2 bg-green-600/20 border border-green-400/40 hover:border-green-400 hover:bg-green-600/30 rounded-lg transition-all duration-300 group"
+              className="flex items-center space-x-2 px-3 py-2 bg-blue-600/20 border border-blue-400/40 hover:border-blue-400 hover:bg-blue-600/30 rounded-lg transition-all duration-300 group"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => checkAuthAndNavigate(navigate, "/mypage")}
+              onClick={() => checkAuthAndNavigate(navigate, "/inventory")}
             >
-              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-              <span className="text-green-400 font-mono text-sm group-hover:text-green-300 transition-colors">
-                MYPAGE
+              <div className="w-2 h-2 bg-blue-400 rounded-full animate-pulse"></div>
+              <span className="text-blue-400 font-mono text-sm group-hover:text-blue-300 transition-colors">
+                INVENTORY
               </span>
             </motion.button>
           </div>

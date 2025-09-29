@@ -1,12 +1,8 @@
 package com.cob.twenty.domain.inventory.controller;
 
-import com.cob.twenty.domain.fusion.utils.GeminiApiUtil;
-import com.cob.twenty.domain.inventory.dto.FusionRequest;
-import com.cob.twenty.domain.inventory.service.InventoryService;
-import com.cob.twenty.domain.fusion.dto.AsyncFusionResponse;
-import com.cob.twenty.domain.fusion.dto.FusionJobStatus;
-import com.cob.twenty.domain.fusion.service.FusionQueueService;
-import lombok.RequiredArgsConstructor;
+import java.io.IOException;
+import java.util.Base64;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.ByteArrayResource;
@@ -14,14 +10,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.MultipartBodyBuilder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 
-import java.io.IOException;
-import java.util.Base64;
-import java.util.Map;
+import com.cob.twenty.domain.fusion.dto.AsyncFusionResponse;
+import com.cob.twenty.domain.fusion.dto.FusionJobStatus;
+import com.cob.twenty.domain.fusion.service.FusionQueueService;
+import com.cob.twenty.domain.fusion.utils.GeminiApiUtil;
+import com.cob.twenty.domain.inventory.dto.FusionRequest;
+import com.cob.twenty.domain.inventory.service.InventoryService;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor

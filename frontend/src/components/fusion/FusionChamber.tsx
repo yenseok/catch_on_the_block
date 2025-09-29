@@ -83,11 +83,12 @@ export const FusionChamber: React.FC = () => {
   // [SEQUENTIAL-RIG-END]
   const [isSendingKeypoints, setIsSendingKeypoints] = useState(false);
   const [keypointError, setKeypointError] = useState<string | null>(null);
-  // Track saved JSON existence (avoid relying on ad-hoc localStorage reads)
+  // Track saved JSON existence (기존 키포인트 워크플로우용)
   const [hasSavedL, setHasSavedL] = useState<boolean>(false);
   const [hasSavedR, setHasSavedR] = useState<boolean>(false);
   // NOTE: GLB1 폴링 재적용 방지 가드
   const lastAppliedStatusRef = useRef<string | null>(null);
+
   // Sync saved JSON flags from localStorage
   const syncSavedFlags = useCallback(() => {
     try {
@@ -1062,6 +1063,21 @@ const exportMarkers = useCallback(() => {
   }
 }, [markers, activeSlot, clearMarkersOnly, clearCurrentSlotModel]);
 
+  // Helper: Convert Three.js coords to Blender coords (x,y,z) -> (x,z,y)
+  const threeToBlender = useCallback((p: [number, number, number]): [number, number, number] => {
+    return [p[0], p[2], p[1]];
+  }, []);
+
+  // Helper: Convert base64 (GLB) to ObjectURL
+  const base64ToGlbUrl = useCallback((base64: string): string => {
+    const byteChars = atob(base64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+    const byteArray = new Uint8Array(byteNumbers);
+    const blob = new Blob([byteArray], { type: 'model/gltf-binary' });
+    return URL.createObjectURL(blob);
+  }, []);
+
   // [SEQUENTIAL-RIG] switch to next object (toggle active slot if available)
   const handleNextObject = useCallback(() => {
     const nextSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
@@ -1093,139 +1109,74 @@ const exportMarkers = useCallback(() => {
 
   // NOTE: 사용하지 않는 handleCombine 함수 제거됨 (handleCombineWithAPI 사용)
 
-  // [FUSION-INTEGRATION-2-START]
-  // Helper: Convert Three.js coords to Blender coords (x,y,z) -> (x,z,y)
-  const threeToBlender = useCallback((p: [number, number, number]): [number, number, number] => {
-    return [p[0], p[2], p[1]];
-  }, []);
+  // [GEMINI-FUSION] 새로운 Gemini 기반 fusion API 연동
+  const handleGeminiFusion = useCallback(async () => {
+    const leftSpecimen = specimens.left;
+    const rightSpecimen = specimens.right;
 
-  // Helper: Send keypoints to API (loads markers from localStorage for left/right)
-  const sendKeypointsToAPI = useCallback(async () => {
-    if (!jobId) {
-      throw new Error('No jobId available. Please upload images first.');
+    // 양쪽 이미지 URL이 있는지 확인
+    if (!leftSpecimen.imageUrl || !rightSpecimen.imageUrl) {
+      setKeypointError('Both LEFT and RIGHT images are required for fusion.');
+      return;
     }
 
     setIsSendingKeypoints(true);
     setKeypointError(null);
 
     try {
-      const leftSpecimen = specimens.left;
-      const rightSpecimen = specimens.right;
+      // 1) 이미지 URL을 Blob으로 가져오기
+      const [leftResponse, rightResponse] = await Promise.all([
+        fetch(leftSpecimen.imageUrl),
+        fetch(rightSpecimen.imageUrl)
+      ]);
 
-      // 1) Load saved markers from localStorage (left/right) — new array schema
-      type SavedPoint = { name: string; x: number; y: number; z: number };
-
-      const leftRaw = localStorage.getItem('fusion_markers_left');
-      const rightRaw = localStorage.getItem('fusion_markers_right');
-
-      if (!leftRaw || !rightRaw) {
-        const which = !leftRaw && !rightRaw ? 'LEFT & RIGHT' : (!leftRaw ? 'LEFT' : 'RIGHT');
-        const msg = `Missing saved markers for ${which}. Please EXPORT JSON on both objects before combining.`;
-        setKeypointError(msg);
-        throw new Error(msg);
+      if (!leftResponse.ok || !rightResponse.ok) {
+        throw new Error('Failed to fetch images for fusion');
       }
 
-      let leftArr: SavedPoint[] | null = null;
-      let rightArr: SavedPoint[] | null = null;
-      try {
-        leftArr = JSON.parse(leftRaw) as SavedPoint[];
-        rightArr = JSON.parse(rightRaw) as SavedPoint[];
-      } catch (e) {
-        const msg = 'Failed to parse saved marker JSON. Please re-export markers for both sides.';
-        setKeypointError(msg);
-        throw new Error(msg);
-      }
+      const [leftBlob, rightBlob] = await Promise.all([
+        leftResponse.blob(),
+        rightResponse.blob()
+      ]);
 
-      if (!Array.isArray(leftArr) || !leftArr.length || !Array.isArray(rightArr) || !rightArr.length) {
-        const which = (!leftArr || !leftArr.length) && (!rightArr || !rightArr.length)
-          ? 'LEFT & RIGHT'
-          : ((!leftArr || !leftArr.length) ? 'LEFT' : 'RIGHT');
-        const msg = `No markers found for ${which}. Please EXPORT JSON on both objects before combining.`;
-        setKeypointError(msg);
-        throw new Error(msg);
-      }
+      // 2) FormData로 전송
+      const formData = new FormData();
+      formData.append('image1', leftBlob, 'image1.png');
+      formData.append('image2', rightBlob, 'image2.png');
 
-      // 1.5) Build keypoints JSON strings in **flat array schema** expected by backend
-      // Convert Three.js (x,y,z) -> Blender (x,z,y), then emit as { name, x, y, z }
-      const leftMapped = leftArr.map(p => {
-        const [x, z, y] = threeToBlender([p.x, p.y, p.z]);
-        return { name: p.name, x, y, z };
-      });
-      const rightMapped = rightArr.map(p => {
-        const [x, z, y] = threeToBlender([p.x, p.y, p.z]);
-        return { name: p.name, x, y, z };
-      });
-
-      const keypoints1Json = JSON.stringify(leftMapped);
-      const keypoints2Json = JSON.stringify(rightMapped);
-
-      // 2) Send payload to API (백엔드는 키포인트 JSON만 받음)
-      const payload = {
-        keypoints1Json,
-        keypoints2Json
-      };
-      const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
+      // 3) Gemini fusion API 호출
+      const response = await fetch('/api/inventory/fusion/gemini', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: formData
       });
 
       if (!response.ok) {
-        throw new Error(`Keypoints API failed: ${response.status} ${response.statusText}`);
+        throw new Error(`Gemini fusion failed: ${response.status} ${response.statusText}`);
       }
 
-      const result = await response.json();
-      console.log('Keypoints (L/R) sent successfully:', result);
+      // 4) 결과 GLB를 ObjectURL로 변환
+      const glbBlob = await response.blob();
+      const glbUrl = URL.createObjectURL(glbBlob);
+
+      // 5) 결과를 챔버에 표시
+      clearChamber(); // 기존 모델들 제거
+
+      // 융합 결과 모델 로드
+      setTimeout(() => {
+        loadModel(glbUrl, 'fusion_result');
+      }, 100);
+
+      console.log('[FusionChamber] Gemini fusion completed successfully');
       setKeypointError(null);
-      return result;
 
     } catch (error) {
-      console.error('Failed to send keypoints:', error);
-      const errorMsg = error instanceof Error ? error.message : 'Failed to send keypoints';
+      console.error('Gemini fusion failed:', error);
+      const errorMsg = error instanceof Error ? error.message : 'Fusion failed';
       setKeypointError(errorMsg);
-      throw error;
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, threeToBlender]);
-
-  // Updated combine handler with keypoints API integration - validates left/right marker JSONs in localStorage
-  const handleCombineWithAPI = useCallback(async () => {
-    if (!jobId) {
-      setKeypointError('No jobId found. Please upload/generate both models first.');
-      return;
-    }
-
-    // Ensure both sides have exported markers saved in localStorage
-    const L = localStorage.getItem('fusion_markers_left');
-    const R = localStorage.getItem('fusion_markers_right');
-    if (!L || !R) {
-      setKeypointError('Please EXPORT JSON for both LEFT and RIGHT before combining.');
-      return;
-    }
-
-    try {
-      // Send keypoints for left/right sets
-      await sendKeypointsToAPI();
-
-      // Capture preview and open result modal for status polling
-      const preview = capturePreview();
-      openResultModal({
-        previewImageUrl: preview,
-        meta: {
-          // show counts from saved payloads to the modal metadata if needed
-          leftReady: specimens.left.status === 'ready',
-          rightReady: specimens.right.status === 'ready',
-          jobId,
-          ts: Date.now(),
-        },
-      });
-    } catch (error) {
-      console.error('Combine operation failed:', error);
-      // keypointError is already handled in sendKeypointsToAPI
-    }
-  }, [jobId, sendKeypointsToAPI, capturePreview, openResultModal, specimens]);
-  // [FUSION-INTEGRATION-2-END]
+  }, [specimens, clearChamber, loadModel]);
 
   // [FUSION-INTEGRATION-3] React to backend fusionStatus changes (sequential: GLB1 → GLB2)
   useEffect(() => {
@@ -1245,15 +1196,86 @@ const exportMarkers = useCallback(() => {
         }
         const res = (await fusionApi.getFusionStatus(jobId)) as FusionStatusResponse;
 
-        // NOTE: 폴링에서 GLB 재설정 완전 차단
-        // 백엔드에서 GLB는 별도로 관리하므로 폴링에서는 처리하지 않음
+        // NOTE: ObjectURL 완전 차단 - 한번 로드되면 절대 재설정 안함
+        const maybeSetLeft = (b64?: string) => {
+          if (!b64) return;
+          // 이미 로드되었으면 절대 재설정 안함
+          if (loadedModelsRef.current.has('left')) {
+            console.log('[FusionChamber][STATUS] Left model already loaded, BLOCKING setGLB');
+            return;
+          }
+          const url = base64ToGlbUrl(b64);
+          setGLB('left', url);
+        };
+        const maybeSetRight = (b64?: string) => {
+          if (!b64) return;
+          // 이미 로드되었으면 절대 재설정 안함
+          if (loadedModelsRef.current.has('right')) {
+            console.log('[FusionChamber][STATUS] Right model already loaded, BLOCKING setGLB');
+            return;
+          }
+          const url = base64ToGlbUrl(b64);
+          setGLB('right', url);
+        };
 
         if (fusionStatus === 'GLB1_READY') {
-          console.log('[FusionChamber][STATUS] GLB1_READY received - GLB 처리는 specimens 변경으로 처리됨');
+          console.log('[FusionChamber][STATUS] GLB1_READY received');
+          // NOTE: GLB1 완전 차단 - 한번만 로드
+          if (!loadedModelsRef.current.has('left')) {
+            // First model is ready → show ONLY the first model in the chamber.
+            if (res?.glb1Base64) {
+              console.log('[FusionChamber][STATUS] First-time applying left model from base64 payload');
+              maybeSetLeft(res.glb1Base64);
+            } else if (specimens.left?.glbUrl) {
+              console.warn('[FusionChamber][STATUS] No glb1Base64 in response; falling back to specimens.left.glbUrl');
+              if (!loadedModelsRef.current.has('left')) {
+                setGLB('left', specimens.left.glbUrl);
+              }
+            } else {
+              console.warn('[FusionChamber][STATUS] GLB1_READY but no payload and no specimens.left.glbUrl available yet');
+            }
+            // Ensure we are viewing the first model; do NOT auto-switch to the second.
+            setActiveSlot('left');
+            // NOTE: 가시성과 프레이밍도 한번만
+            setTimeout(() => {
+              applyActiveVisibility();
+              focusActiveModel();
+            }, 100);
+          } else {
+            console.log('[FusionChamber][STATUS] Left model already loaded, COMPLETELY BLOCKING re-application');
+          }
         } else if (fusionStatus === 'GLB2_READY') {
-          console.log('[FusionChamber][STATUS] GLB2_READY received - GLB 처리는 specimens 변경으로 처리됨');
+          console.log('[FusionChamber][STATUS] GLB2_READY received');
+          // NOTE: GLB2도 완전 차단 - 한번만 로드
+          if (!loadedModelsRef.current.has('right')) {
+            // Second model became ready later → load it, but keep focus on the first
+            // until the user finishes marking and presses NEXT OBJECT.
+            if (res?.glb2Base64) {
+              console.log('[FusionChamber][STATUS] First-time applying right model from base64 payload');
+              maybeSetRight(res.glb2Base64);
+            } else if (specimens.right?.glbUrl) {
+              console.warn('[FusionChamber][STATUS] No glb2Base64 in response; falling back to specimens.right.glbUrl');
+              setGLB('right', specimens.right.glbUrl);
+            } else {
+              console.warn('[FusionChamber][STATUS] GLB2_READY but no payload and no specimens.right.glbUrl available yet');
+            }
+            // Do not switch activeSlot here; user triggers NEXT OBJECT.
+          } else {
+            console.log('[FusionChamber][STATUS] Right model already loaded, COMPLETELY BLOCKING re-application');
+          }
         } else if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
-          console.log('[FusionChamber][STATUS] WAITING_FOR_KEYPOINTS received - 키포인트 입력 대기 중');
+          console.log('[FusionChamber][STATUS] WAITING_FOR_KEYPOINTS received — ensuring both sides are set');
+          // NOTE: WAITING_FOR_KEYPOINTS에서도 완전 차단 - 이미 로드된건 재설정 안함
+          if (res?.glb1Base64 && !loadedModelsRef.current.has('left')) {
+            maybeSetLeft(res.glb1Base64);
+          } else if (specimens.left?.glbUrl && !loadedModelsRef.current.has('left')) {
+            setGLB('left', specimens.left.glbUrl);
+          }
+          if (res?.glb2Base64 && !loadedModelsRef.current.has('right')) {
+            maybeSetRight(res.glb2Base64);
+          } else if (specimens.right?.glbUrl && !loadedModelsRef.current.has('right')) {
+            setGLB('right', specimens.right.glbUrl);
+          }
         } else if (fusionStatus === 'COMPLETED') {
           console.log('[FusionChamber][STATUS] Fusion COMPLETED');
           if (res?.result) {
@@ -1276,7 +1298,7 @@ const exportMarkers = useCallback(() => {
     ) {
       fetchAndApply();
     }
-  }, [fusionStatus, jobId, specimens]);
+  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB, setActiveSlot, applyActiveVisibility, focusActiveModel, specimens]);
 
   // Effect: Setup scene
   useEffect(() => {
@@ -1431,16 +1453,26 @@ const exportMarkers = useCallback(() => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // ---- UI: combine availability computed outside of JSX (no IIFEs) ----
-  const canCombine = useMemo(() => {
+  // ---- UI: 기존 키포인트 방식과 새로운 Gemini 방식 모두 지원 ----
+  const canCombineKeypoints = useMemo(() => {
     const leftReady = specimens.left.status === 'ready';
     const rightReady = specimens.right.status === 'ready';
     const hasJob = !!jobId;
     return leftReady && rightReady && hasSavedL && hasSavedR && hasJob && !isSendingKeypoints;
   }, [specimens.left.status, specimens.right.status, hasSavedL, hasSavedR, jobId, isSendingKeypoints]);
 
+  const canCombineGemini = useMemo(() => {
+    const hasLeftImage = !!specimens.left.imageUrl;
+    const hasRightImage = !!specimens.right.imageUrl;
+    return hasLeftImage && hasRightImage && !isSendingKeypoints;
+  }, [specimens.left.imageUrl, specimens.right.imageUrl, isSendingKeypoints]);
+
+  // 키포인트 방식 우선, 없으면 Gemini 방식
+  const canCombine = canCombineKeypoints || canCombineGemini;
+  const useGeminiFusion = !canCombineKeypoints && canCombineGemini;
+
   const combineLockReason = useMemo(() => {
-    if (isSendingKeypoints) return '전송 중입니다.';
+    if (isSendingKeypoints) return 'Fusion 진행 중입니다.';
     if (!jobId) return 'jobId가 없습니다. 3D 생성 흐름을 먼저 실행하세요.';
     if (specimens.left.status !== 'ready') return 'LEFT 모델이 준비되지 않았습니다.';
     if (specimens.right.status !== 'ready') return 'RIGHT 모델이 준비되지 않았습니다.';
@@ -1452,7 +1484,7 @@ const exportMarkers = useCallback(() => {
 
   const combineLabel = isSendingKeypoints
     ? '전송 중...'
-    : (canCombine ? 'COMBINE' : 'COMBINE (LOCKED)');
+    : (canCombineKeypoints ? 'COMBINE' : (useGeminiFusion ? 'GEMINI FUSION' : 'COMBINE (LOCKED)'));
 
   // ---- UI: export / next button labels & availability ----
   const otherSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
@@ -1477,8 +1509,8 @@ const exportMarkers = useCallback(() => {
             <span className="text-emerald-400 text-sm font-mono">FUSION CHAMBER</span>
             <span className="ml-3 text-xs text-emerald-300/60 font-mono">(ESC to remove)</span>
             <span className="ml-3 text-[10px] font-mono text-emerald-300/60">
-              L:{specimens.left.status==='ready'?'R':'-'} R:{specimens.right.status==='ready'?'R':'-'} |
-              JL:{hasSavedL?'✓':'×'} JR:{hasSavedR?'✓':'×'} | job:{jobId? '✓':'×'}
+              L:{specimens.left.imageUrl?'IMG':'×'} R:{specimens.right.imageUrl?'IMG':'×'} |
+              Fusion:{canCombine?'✓':'×'}
             </span>
           </div>
           <div className="flex items-center space-x-2">
@@ -1489,7 +1521,7 @@ const exportMarkers = useCallback(() => {
               KEYPOINT GUIDE
             </button>
 
-            {/* [ADDED] Clear All: GLB + 마커 + 저장된 키포인트 초기화 */}
+            {/* Clear All: GLB + 마커 초기화 */}
             <button
               onClick={() => {
                 clearChamber();
@@ -1497,15 +1529,9 @@ const exportMarkers = useCallback(() => {
                   clearSpecimen('left');
                   clearSpecimen('right');
                 } catch {}
-                try {
-                  localStorage.removeItem('fusion_markers_left');
-                  localStorage.removeItem('fusion_markers_right');
-                } catch {}
-                setHasSavedL(false);
-                setHasSavedR(false);
               }}
               className="px-3 py-1 text-xs font-mono rounded border border-rose-400/60 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20"
-              title="GLB, 마커, 로컬 저장 키포인트 모두 초기화합니다."
+              title="모든 모델과 마커를 초기화합니다."
             >
               CLEAR ALL
             </button>
@@ -1535,14 +1561,14 @@ const exportMarkers = useCallback(() => {
             </button>
 
             <button
-              onClick={handleCombineWithAPI}
+              onClick={handleGeminiFusion}
               disabled={!canCombine}
               className={`px-3 py-1 text-xs font-mono rounded border transition-colors ${
                 canCombine
-                  ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-300 hover:bg-cyan-400/20'
+                  ? 'border-purple-400/60 bg-purple-400/10 text-purple-300 hover:bg-purple-400/20'
                   : 'border-gray-500/60 bg-gray-500/10 text-gray-500 cursor-not-allowed'
               }`}
-              title={canCombine ? '두 모델과 키포인트가 준비되었습니다.' : combineLockReason}
+              title={canCombine ? 'Gemini로 두 동물을 융합합니다.' : combineLockReason}
             >
               {combineLabel}
             </button>

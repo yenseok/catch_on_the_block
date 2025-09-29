@@ -7,11 +7,17 @@ import com.cob.twenty.domain.fusion.dto.AsyncFusionResponse;
 import com.cob.twenty.domain.fusion.dto.FusionJobStatus;
 import com.cob.twenty.domain.fusion.service.FusionQueueService;
 import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import java.io.IOException;
 import java.util.Base64;
@@ -25,6 +31,8 @@ public class InventoryController {
     private final InventoryService inventoryService;
     private final FusionQueueService fusionQueueService;
     private final GeminiApiUtil geminiApiUtil;
+    @Qualifier("fastapiWebClient")
+    private final WebClient fastapiWebClient;
 
     /** GLB 다운로드 */
     @GetMapping("/{fileName}")
@@ -60,6 +68,91 @@ public class InventoryController {
         );
 
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+    }
+
+    @PostMapping(
+        value = "/fusion/gemini",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+        produces = "model/gltf-binary"
+    )
+    public ResponseEntity<byte[]> fuseByIdsWithGemini(
+            @RequestPart("image1") MultipartFile image1,
+            @RequestPart("image2") MultipartFile image2
+    ) {
+        try {
+            // 0) 입력 이미지를 Base64로 바꿔 Gemini 호출
+            String imageData1 = Base64.getEncoder().encodeToString(image1.getBytes());
+            String imageData2 = Base64.getEncoder().encodeToString(image2.getBytes());
+
+            // 1) Gemini로 두 동물 무늬/특징을 합성
+            String fusedImageBase64 = geminiApiUtil.fuseAnimal(imageData1, imageData2);
+
+            // 2) (선택) Gemini로 A-포즈로 리포즈
+            String aPoseImageBase64 = geminiApiUtil.reposeAnimal(fusedImageBase64);
+            // 필요 시 fusedImageBase64를 그대로 써도 되지만, 요청은 aPose를 사용한다고 했으므로 aPose 사용
+            byte[] aPosePng = Base64.getDecoder().decode(aPoseImageBase64);
+
+            // 3) FastAPI /upload 로 A-포즈 이미지를 보내 3D 메쉬(GLB) 획득
+            MultipartBodyBuilder uploadBuilder = new MultipartBodyBuilder();
+            uploadBuilder
+                .part("file", new ByteArrayResource(aPosePng) {
+                    @Override public String getFilename() { return "a_pose.png"; }
+                })
+                .header("Content-Disposition", "form-data; name=file; filename=a_pose.png")
+                .contentType(MediaType.IMAGE_PNG);
+
+            byte[] glbBytes = fastapiWebClient.post()
+                    .uri("/upload")
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(BodyInserters.fromMultipartData(uploadBuilder.build()))
+                    .retrieve()
+                    .bodyToMono(byte[].class)
+                    .block();
+
+            if (glbBytes == null || glbBytes.length == 0) {
+                throw new IllegalStateException("FastAPI /upload returned empty GLB bytes");
+            }
+
+            // 4) FastAPI /paint 로 (A-포즈 이미지 + 방금 받은 GLB) 전송 → 텍스처 포함 GLB 획득
+            MultipartBodyBuilder paintBuilder = new MultipartBodyBuilder();
+            paintBuilder
+                .part("image_file", new ByteArrayResource(aPosePng) {
+                    @Override public String getFilename() { return "a_pose.png"; }
+                })
+                .header("Content-Disposition", "form-data; name=image_file; filename=a_pose.png")
+                .contentType(MediaType.IMAGE_PNG);
+
+            paintBuilder
+                .part("mesh_file", new ByteArrayResource(glbBytes) {
+                    @Override public String getFilename() { return "mesh.glb"; }
+                })
+                .header("Content-Disposition", "form-data; name=mesh_file; filename=mesh.glb")
+                .contentType(MediaType.parseMediaType("model/gltf-binary"));
+
+            byte[] texturedGlb = fastapiWebClient.post()
+                    .uri("/paint")
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(BodyInserters.fromMultipartData(paintBuilder.build()))
+                    .retrieve()
+                    .bodyToMono(byte[].class)
+                    .block();
+
+            if (texturedGlb == null || texturedGlb.length == 0) {
+                throw new IllegalStateException("FastAPI /paint returned empty GLB bytes");
+            }
+
+            // 5) 최종 결과(텍스처 포함 GLB) 바이너리로 바로 반환
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("model/gltf-binary"))
+                    .header("Content-Disposition", "attachment; filename=\"fused_textured.glb\"")
+                    .body(texturedGlb);
+
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to read input images", e);
+        } catch (Exception e) {
+            // 필요하다면 더 정교한 예외 매핑
+            throw new RuntimeException("Fusion with Gemini failed", e);
+        }
     }
 
     /** 2D 이미지 업로드 기반 조합 (비동기) */

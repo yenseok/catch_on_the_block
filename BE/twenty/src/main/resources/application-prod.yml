@@ -61,6 +61,16 @@ app:
   fastapi:
     base-url: https://kg2224-genesis-lab.hf.space
 
+blockchain:
+  rpc-url: http://ganache:8545          # ← 내부 서비스명, 슬래시 제거
+  chain-id: 5777                        # ← ganache --networkId 5777 과 일치
+  admin:
+    private-key: ${BLOCKCHAIN_ADMIN_PRIVATE_KEY:}
+    address: ${BLOCKCHAIN_ADMIN_ADDRESS:}
+  contracts:
+    purchase-record: ${BLOCKCHAIN_CONTRACTS_PURCHASE_RECORD:}
+  timeout-ms: ${BLOCKCHAIN_TIMEOUT_MS:30000}
+
 
 
 storage:

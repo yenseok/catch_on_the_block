@@ -315,16 +315,32 @@ public class FusionWorkerService {
 
     private void processImageTo3dConversion(FusionJobRequest job, String jobId) {
         try {
-            // 1) 첫 번째 이미지 -> GLB
-            byte[] img1 = Base64.getDecoder().decode(job.getImageData1());
+            // 0) 원본 Base64
+            String base64Img1 = job.getImageData1();
+            String base64Img2 = job.getImageData2();
+
+            // 1) Gemini API로 A-포즈 보정
+            String posedImg1 = geminiApiUtil.reposeAnimal(base64Img1);
+            String posedImg2 = geminiApiUtil.reposeAnimal(base64Img2);
+            
+            if (posedImg1 == null || posedImg1.startsWith("❌")) {
+                throw new RuntimeException("Gemini reposeAnimal 실패 (image1): " + posedImg1);
+            }
+            if (posedImg2 == null || posedImg2.startsWith("❌")) {
+                throw new RuntimeException("Gemini reposeAnimal 실패 (image2): " + posedImg2);
+            }
+
+            // 2) 보정된 Base64 → 바이너리 변환
+            byte[] img1 = Base64.getDecoder().decode(posedImg1);
+            byte[] img2 = Base64.getDecoder().decode(posedImg2);
+            
+            // 3) 각 이미지 → GLB 변환
             byte[] glb1 = uploadImageToGlb(jobId, img1, "1");
             if (glb1 == null || glb1.length == 0) {
                 throw new RuntimeException("Image1 -> GLB returned empty body");
             }
             fusionQueueService.updateGlb1Ready(jobId, Base64.getEncoder().encodeToString(glb1));
 
-            // 2) 두 번째 이미지 -> GLB
-            byte[] img2 = Base64.getDecoder().decode(job.getImageData2());
             byte[] glb2 = uploadImageToGlb(jobId, img2, "2");
             if (glb2 == null || glb2.length == 0) {
                 throw new RuntimeException("Image2 -> GLB returned empty body");

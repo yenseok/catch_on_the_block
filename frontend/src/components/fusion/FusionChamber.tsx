@@ -1221,7 +1221,7 @@ export const FusionChamber: React.FC = () => {
       }
 
       // 3) Send payload to API
-      const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
+      const payload = { glbData1: glb1Base64, glbData2: glb2Base64, keypoints1Json, keypoints2Json };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

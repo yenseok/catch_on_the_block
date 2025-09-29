@@ -76,10 +76,6 @@ export const FusionChamber: React.FC = () => {
 
   const [markers, setMarkers] = useState<JointMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
-
-    const [imageData1Base64, setImageData1Base64] = useState<string | null>(null);
-  const [imageData2Base64, setImageData2Base64] = useState<string | null>(null);
-  
   const [showGuide, setShowGuide] = useState(false);
   // [SEQUENTIAL-RIG-START] active slot + post-export flag
   const [activeSlot, setActiveSlot] = useState<SlotId>('left');
@@ -1136,6 +1132,29 @@ const exportMarkers = useCallback(() => {
     return URL.createObjectURL(blob);
   }, []);
 
+  // Helper: Convert image URL to base64
+  const imageUrlToBase64 = useCallback(async (imageUrl: string): Promise<string> => {
+    try {
+      const response = await fetch(imageUrl);
+      if (!response.ok) throw new Error(`Failed to fetch image: ${response.statusText}`);
+      const blob = await response.blob();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result as string;
+          // Remove data:image/...;base64, prefix
+          const base64 = result.split(',')[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    } catch (error) {
+      console.error('Error converting image to base64:', error);
+      throw error;
+    }
+  }, []);
+
   // Helper: Send keypoints to API (loads markers from localStorage for left/right)
   const sendKeypointsToAPI = useCallback(async () => {
     if (!jobId) {
@@ -1214,8 +1233,29 @@ const exportMarkers = useCallback(() => {
         throw new Error(msg);
       }
 
+      // 2.5) Convert original images to base64 (left/right)
+      let image1Base64 = '';
+      let image2Base64 = '';
+      if (leftSpecimen.imageUrl) {
+        image1Base64 = await imageUrlToBase64(leftSpecimen.imageUrl);
+      } else {
+        console.warn('[FusionChamber] No left image URL available');
+      }
+      if (rightSpecimen.imageUrl) {
+        image2Base64 = await imageUrlToBase64(rightSpecimen.imageUrl);
+      } else {
+        console.warn('[FusionChamber] No right image URL available');
+      }
+
       // 3) Send payload to API
-      const payload = { glbData1: glb1Base64, glbData2: glb2Base64, keypoints1Json, keypoints2Json, imageData1: imageData1Base64, imageData2: imageData2Base64};
+      const payload = {
+        glbData1: glb1Base64,
+        glbData2: glb2Base64,
+        keypoints1Json,
+        keypoints2Json,
+        imageData1: image1Base64,
+        imageData2: image2Base64
+      };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1239,7 +1279,7 @@ const exportMarkers = useCallback(() => {
     } finally {
       setIsSendingKeypoints(false);
     }
-  }, [jobId, specimens, glbUrlToBase64, threeToBlender]);
+  }, [jobId, specimens, glbUrlToBase64, imageUrlToBase64, threeToBlender]);
 
   // Updated combine handler with keypoints API integration - validates left/right marker JSONs in localStorage
   const handleCombineWithAPI = useCallback(async () => {

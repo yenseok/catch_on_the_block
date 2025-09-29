@@ -1004,6 +1004,26 @@ export const FusionChamber: React.FC = () => {
     setDepthValue(0);
   }, []);
 
+  // NOTE: Export 후 현재 슬롯 GLB 제거 (다음 객체 준비용)
+  const clearCurrentSlotModel = useCallback(() => {
+    const currentModel = loadedModelsRef.current.get(activeSlot);
+    if (currentModel && sceneRef.current) {
+      console.log(`[FusionChamber] Removing ${activeSlot} model after export`);
+      sceneRef.current.remove(currentModel);
+      currentModel.traverse((c: any) => {
+        if (c.geometry) c.geometry.dispose?.();
+        if (c.material) {
+          const mats = Array.isArray(c.material) ? c.material : [c.material];
+          mats.forEach((m: any) => {
+            if (m.map) m.map.dispose?.();
+            if (m.dispose) m.dispose();
+          });
+        }
+      });
+      loadedModelsRef.current.delete(activeSlot);
+    }
+  }, [activeSlot]);
+
   // Export markers to localStorage in new array schema (per active slot)
   const exportMarkers = useCallback(() => {
     // 15개 정확히 아니면 차단
@@ -1030,8 +1050,9 @@ export const FusionChamber: React.FC = () => {
       if (storageKey === 'fusion_markers_right') setHasSavedR(true);
       console.log(`[FusionChamber] Saved STRICT 15-point array to ${storageKey}:`, exportArray);
 
-      // NEXT OBJECT 단계 준비
+      // NEXT OBJECT 단계 준비 - 마커 제거 + 현재 모델 제거
       clearMarkersOnly();
+      clearCurrentSlotModel();
       setPostExportPendingSwitch(true);
       setKeypointError(null);
     } catch (e) {
@@ -1039,7 +1060,7 @@ export const FusionChamber: React.FC = () => {
       setKeypointError(msg);
       console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
     }
-  }, [markers, activeSlot, clearMarkersOnly]);
+  }, [markers, activeSlot, clearMarkersOnly, clearCurrentSlotModel]);
 
   // [SEQUENTIAL-RIG] switch to next object (toggle active slot if available)
   const handleNextObject = useCallback(() => {
@@ -1272,12 +1293,12 @@ export const FusionChamber: React.FC = () => {
         }
         const res = (await fusionApi.getFusionStatus(jobId)) as FusionStatusResponse;
 
-        // NOTE: ObjectURL 남발 방지를 위한 헬퍼
+        // NOTE: ObjectURL 완전 차단 - 한번 로드되면 절대 재설정 안함
         const maybeSetLeft = (b64?: string) => {
           if (!b64) return;
-          // 이미 로드되었거나 기존 URL이 있으면 재생성 방지
-          if (loadedModelsRef.current.has('left') || specimens.left?.glbUrl) {
-            console.log('[FusionChamber][STATUS] Left model already loaded, skipping setGLB');
+          // 이미 로드되었으면 절대 재설정 안함
+          if (loadedModelsRef.current.has('left')) {
+            console.log('[FusionChamber][STATUS] Left model already loaded, BLOCKING setGLB');
             return;
           }
           const url = base64ToGlbUrl(b64);
@@ -1285,9 +1306,9 @@ export const FusionChamber: React.FC = () => {
         };
         const maybeSetRight = (b64?: string) => {
           if (!b64) return;
-          // 이미 로드되었거나 기존 URL이 있으면 재생성 방지
-          if (loadedModelsRef.current.has('right') || specimens.right?.glbUrl) {
-            console.log('[FusionChamber][STATUS] Right model already loaded, skipping setGLB');
+          // 이미 로드되었으면 절대 재설정 안함
+          if (loadedModelsRef.current.has('right')) {
+            console.log('[FusionChamber][STATUS] Right model already loaded, BLOCKING setGLB');
             return;
           }
           const url = base64ToGlbUrl(b64);
@@ -1296,54 +1317,58 @@ export const FusionChamber: React.FC = () => {
 
         if (fusionStatus === 'GLB1_READY') {
           console.log('[FusionChamber][STATUS] GLB1_READY received');
-          // NOTE: 좌측 GLB 재적용/재프레이밍 방지
-          const isLeftAlreadySetup = loadedModelsRef.current.has('left') && activeSlot === 'left';
-
-          if (!isLeftAlreadySetup) {
+          // NOTE: GLB1 완전 차단 - 한번만 로드
+          if (!loadedModelsRef.current.has('left')) {
             // First model is ready → show ONLY the first model in the chamber.
             if (res?.glb1Base64) {
-              console.log('[FusionChamber][STATUS] Applying left model from base64 payload');
+              console.log('[FusionChamber][STATUS] First-time applying left model from base64 payload');
               maybeSetLeft(res.glb1Base64);
             } else if (specimens.left?.glbUrl) {
               console.warn('[FusionChamber][STATUS] No glb1Base64 in response; falling back to specimens.left.glbUrl');
-              if (!loadedModelsRef.current.has('left')) {
-                setGLB('left', specimens.left.glbUrl);
-              }
+              setGLB('left', specimens.left.glbUrl);
             } else {
               console.warn('[FusionChamber][STATUS] GLB1_READY but no payload and no specimens.left.glbUrl available yet');
             }
             // Ensure we are viewing the first model; do NOT auto-switch to the second.
             setActiveSlot('left');
-            applyActiveVisibility();
-            focusActiveModel();
+            // NOTE: 가시성과 프레이밍도 한번만
+            setTimeout(() => {
+              applyActiveVisibility();
+              focusActiveModel();
+            }, 100);
           } else {
-            console.log('[FusionChamber][STATUS] Left model already setup, skipping re-application');
+            console.log('[FusionChamber][STATUS] Left model already loaded, COMPLETELY BLOCKING re-application');
           }
         } else if (fusionStatus === 'GLB2_READY') {
           console.log('[FusionChamber][STATUS] GLB2_READY received');
-          // Second model became ready later → load it, but keep focus on the first
-          // until the user finishes marking and presses NEXT OBJECT.
-          if (res?.glb2Base64) {
-            console.log('[FusionChamber][STATUS] Applying right model from base64 payload');
-            maybeSetRight(res.glb2Base64);
-          } else if (specimens.right?.glbUrl) {
-            console.warn('[FusionChamber][STATUS] No glb2Base64 in response; falling back to specimens.right.glbUrl');
-            setGLB('right', specimens.right.glbUrl);
+          // NOTE: GLB2도 완전 차단 - 한번만 로드
+          if (!loadedModelsRef.current.has('right')) {
+            // Second model became ready later → load it, but keep focus on the first
+            // until the user finishes marking and presses NEXT OBJECT.
+            if (res?.glb2Base64) {
+              console.log('[FusionChamber][STATUS] First-time applying right model from base64 payload');
+              maybeSetRight(res.glb2Base64);
+            } else if (specimens.right?.glbUrl) {
+              console.warn('[FusionChamber][STATUS] No glb2Base64 in response; falling back to specimens.right.glbUrl');
+              setGLB('right', specimens.right.glbUrl);
+            } else {
+              console.warn('[FusionChamber][STATUS] GLB2_READY but no payload and no specimens.right.glbUrl available yet');
+            }
+            // Do not switch activeSlot here; user triggers NEXT OBJECT.
           } else {
-            console.warn('[FusionChamber][STATUS] GLB2_READY but no payload and no specimens.right.glbUrl available yet');
+            console.log('[FusionChamber][STATUS] Right model already loaded, COMPLETELY BLOCKING re-application');
           }
-          // Do not switch activeSlot here; user triggers NEXT OBJECT.
         } else if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
           console.log('[FusionChamber][STATUS] WAITING_FOR_KEYPOINTS received — ensuring both sides are set');
-          // Both are ready; in case we missed earlier transitions, ensure both are set.
-          if (res?.glb1Base64) {
+          // NOTE: WAITING_FOR_KEYPOINTS에서도 완전 차단 - 이미 로드된건 재설정 안함
+          if (res?.glb1Base64 && !loadedModelsRef.current.has('left')) {
             maybeSetLeft(res.glb1Base64);
-          } else if (specimens.left?.glbUrl) {
+          } else if (specimens.left?.glbUrl && !loadedModelsRef.current.has('left')) {
             setGLB('left', specimens.left.glbUrl);
           }
-          if (res?.glb2Base64) {
+          if (res?.glb2Base64 && !loadedModelsRef.current.has('right')) {
             maybeSetRight(res.glb2Base64);
-          } else if (specimens.right?.glbUrl) {
+          } else if (specimens.right?.glbUrl && !loadedModelsRef.current.has('right')) {
             setGLB('right', specimens.right.glbUrl);
           }
         } else if (fusionStatus === 'COMPLETED') {

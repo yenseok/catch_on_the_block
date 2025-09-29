@@ -76,6 +76,10 @@ export const FusionChamber: React.FC = () => {
 
   const [markers, setMarkers] = useState<JointMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
+
+    const [imageData1Base64, setImageData1Base64] = useState<string | null>(null);
+  const [imageData2Base64, setImageData2Base64] = useState<string | null>(null);
+  
   const [showGuide, setShowGuide] = useState(false);
   // [SEQUENTIAL-RIG-START] active slot + post-export flag
   const [activeSlot, setActiveSlot] = useState<SlotId>('left');
@@ -1211,7 +1215,7 @@ export const FusionChamber: React.FC = () => {
       }
 
       // 3) Send payload to API
-      const payload = { glbData1: glb1Base64, glbData2: glb2Base64, keypoints1Json, keypoints2Json };
+      const payload = { glbData1: glb1Base64, glbData2: glb2Base64, keypoints1Json, keypoints2Json, imageData1: imageData1Base64, imageData2: imageData2Base64};
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

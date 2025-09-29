@@ -286,6 +286,16 @@ export const FusionInventoryPanel = ({ slotId }: FusionInventoryPanelProps) => {
           __imageFileBucket.get('right' as SlotId) ||
           (await dataURLToFile(rightDataUrl as string, rightName));
 
+        // Debug: inspect files before validation
+        console.log('[FusionInventoryPanel] Prepared files before submit:', {
+          leftFile,
+          rightFile,
+          leftSize: leftFile?.size,
+          rightSize: rightFile?.size,
+          leftType: leftFile?.type,
+          rightType: rightFile?.type,
+        });
+
         // Validate
         if (!(leftFile && rightFile && leftFile.size > 0 && rightFile.size > 0)) {
           console.warn('[FusionInventoryPanel] Skipping submit: invalid files.');

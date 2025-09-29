@@ -1024,9 +1024,18 @@ export const FusionChamber: React.FC = () => {
 
   // Export markers to localStorage in new array schema (per active slot)
   const exportMarkers = useCallback(() => {
-    // Build array of { name, x, y, z } matching requested schema
-    const exportArray = markers.map((m, i) => ({
-      name: EXPORT_NAME_GUIDE[i] ?? m.name ?? `P${i+1}`,
+    // 15개 정확히 아니면 차단
+    if (markers.length !== KEYPOINTS_GUIDE.length) {
+      const msg = `키포인트는 ${KEYPOINTS_GUIDE.length}개 모두 필요합니다. (현재 ${markers.length}개)`;
+      setKeypointError(msg);
+      console.warn('[FusionChamber] Export blocked:', msg);
+      return;
+    }
+
+    // 순서/이름을 EXPORT_NAME_GUIDE로 강제
+    const capped = markers.slice(0, KEYPOINTS_GUIDE.length);
+    const exportArray = capped.map((m, i) => ({
+      name: EXPORT_NAME_GUIDE[i],
       x: m.pos[0],
       y: m.pos[1],
       z: m.pos[2],
@@ -1035,14 +1044,17 @@ export const FusionChamber: React.FC = () => {
     const storageKey = activeSlot === 'left' ? 'fusion_markers_left' : 'fusion_markers_right';
     try {
       localStorage.setItem(storageKey, JSON.stringify(exportArray));
-      // Immediately update flags
       if (storageKey === 'fusion_markers_left') setHasSavedL(true);
       if (storageKey === 'fusion_markers_right') setHasSavedR(true);
-      console.log(`[FusionChamber] Saved markers to localStorage (${storageKey}) in array schema`, exportArray);
-      // Prepare for next object step: clear markers and flip button to NEXT OBJECT
+      console.log(`[FusionChamber] Saved STRICT 15-point array to ${storageKey}:`, exportArray);
+
+      // NEXT OBJECT 단계 준비
       clearMarkersOnly();
       setPostExportPendingSwitch(true);
+      setKeypointError(null);
     } catch (e) {
+      const msg = '로컬 저장소에 키포인트를 저장하지 못했습니다.';
+      setKeypointError(msg);
       console.warn('[FusionChamber] Failed to save markers to localStorage:', e);
     }
   }, [markers, activeSlot, clearMarkersOnly]);
@@ -1209,7 +1221,7 @@ export const FusionChamber: React.FC = () => {
       }
 
       // 3) Send payload to API
-      const payload = { glb1Base64, keypoints1Json, glb2Base64, keypoints2Json };
+      const payload = { glbData1: glb1Base64, glbData2: glb2Base64, keypoints1Json, keypoints2Json };
       const response = await fetch(`/api/inventory/fusion/keypoints/${jobId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1299,20 +1311,48 @@ export const FusionChamber: React.FC = () => {
         };
 
         if (fusionStatus === 'GLB1_READY') {
+          console.log('[FusionChamber][STATUS] GLB1_READY received');
           // First model is ready → show ONLY the first model in the chamber.
-          maybeSetLeft(res?.glb1Base64);
+          if (res?.glb1Base64) {
+            console.log('[FusionChamber][STATUS] Applying left model from base64 payload');
+            maybeSetLeft(res.glb1Base64);
+          } else if (specimens.left?.glbUrl) {
+            console.warn('[FusionChamber][STATUS] No glb1Base64 in response; falling back to specimens.left.glbUrl');
+            setGLB('left', specimens.left.glbUrl);
+          } else {
+            console.warn('[FusionChamber][STATUS] GLB1_READY but no payload and no specimens.left.glbUrl available yet');
+          }
           // Ensure we are viewing the first model; do NOT auto-switch to the second.
           setActiveSlot('left');
           applyActiveVisibility();
+          focusActiveModel();
         } else if (fusionStatus === 'GLB2_READY') {
+          console.log('[FusionChamber][STATUS] GLB2_READY received');
           // Second model became ready later → load it, but keep focus on the first
           // until the user finishes marking and presses NEXT OBJECT.
-          maybeSetRight(res?.glb2Base64);
+          if (res?.glb2Base64) {
+            console.log('[FusionChamber][STATUS] Applying right model from base64 payload');
+            maybeSetRight(res.glb2Base64);
+          } else if (specimens.right?.glbUrl) {
+            console.warn('[FusionChamber][STATUS] No glb2Base64 in response; falling back to specimens.right.glbUrl');
+            setGLB('right', specimens.right.glbUrl);
+          } else {
+            console.warn('[FusionChamber][STATUS] GLB2_READY but no payload and no specimens.right.glbUrl available yet');
+          }
           // Do not switch activeSlot here; user triggers NEXT OBJECT.
         } else if (fusionStatus === 'WAITING_FOR_KEYPOINTS') {
+          console.log('[FusionChamber][STATUS] WAITING_FOR_KEYPOINTS received — ensuring both sides are set');
           // Both are ready; in case we missed earlier transitions, ensure both are set.
-          maybeSetLeft(res?.glb1Base64);
-          maybeSetRight(res?.glb2Base64);
+          if (res?.glb1Base64) {
+            maybeSetLeft(res.glb1Base64);
+          } else if (specimens.left?.glbUrl) {
+            setGLB('left', specimens.left.glbUrl);
+          }
+          if (res?.glb2Base64) {
+            maybeSetRight(res.glb2Base64);
+          } else if (specimens.right?.glbUrl) {
+            setGLB('right', specimens.right.glbUrl);
+          }
         } else if (fusionStatus === 'COMPLETED') {
           if (res?.result) {
             console.log('[FusionChamber] Fusion COMPLETED, result payload length:', res.result.length);
@@ -1331,7 +1371,7 @@ export const FusionChamber: React.FC = () => {
     ) {
       fetchAndApply();
     }
-  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB, setActiveSlot, applyActiveVisibility]);
+  }, [fusionStatus, jobId, base64ToGlbUrl, setGLB, setActiveSlot, applyActiveVisibility, focusActiveModel, specimens]);
 
   // Effect: Setup scene
   useEffect(() => {
@@ -1513,12 +1553,12 @@ export const FusionChamber: React.FC = () => {
   const otherSlot: SlotId = activeSlot === 'left' ? 'right' : 'left';
   const otherReady = specimens[otherSlot].status === 'ready';
   const postExportWaiting = postExportPendingSwitch && activeSlot === 'left' && !otherReady;
-  const canExport = markers.length > 0 && !isSendingKeypoints;
+  const canExport = markers.length === KEYPOINTS_GUIDE.length && !isSendingKeypoints;
   const exportLabel = !postExportPendingSwitch
     ? `EXPORT JSON (${activeSlot.toUpperCase()})`
     : (postExportWaiting ? 'WAITING (GLB2)' : 'NEXT OBJECT');
   const exportTitle = !postExportPendingSwitch
-    ? '현재 객체의 키포인트를 JSON으로 저장합니다.'
+    ? `현재 객체의 키포인트를 JSON으로 저장합니다. (필수 개수: ${KEYPOINTS_GUIDE.length})`
     : (postExportWaiting ? 'GLB2가 준비되면 NEXT OBJECT로 전환됩니다.' : '다음 객체로 전환합니다.');
   const exportButtonDisabled = (!postExportPendingSwitch && !canExport) || (postExportPendingSwitch && postExportWaiting);
 

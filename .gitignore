@@ -134,4 +134,6 @@ Thumbs.db
 .env.test.local
 .env.production.local
 *.claude
-*.backup
+*.backupvenv/
+*.pth
+*.dylib
